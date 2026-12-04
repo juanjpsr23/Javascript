@@ -2,9 +2,8 @@
  * Soporte para archivos RAW de cámara (ARW de Sony, CR2/CR3 de Canon, NEF de Nikon,
  * DNG, RAF de Fujifilm, ORF, RW2, PEF…).
  *
- *  1) Revelado completo con LibRaw (WebAssembly), a la resolución real del sensor.
- *     Necesita "aislamiento entre orígenes" (cabeceras COOP/COEP); el archivo
- *     coi-serviceworker.js lo activa solo, incluso en GitHub Pages.
+ *  1) Revelado completo con LibRaw (WebAssembly, versión de un solo hilo),
+ *     a la resolución real del sensor. Funciona en cualquier hosting.
  *  2) Si eso no está disponible o falla, usa la vista previa JPEG que la cámara
  *     guarda dentro del RAW (menor resolución, pero funciona en cualquier sitio).
  */
@@ -17,7 +16,6 @@
 
   // ---------- 1) Revelado completo con LibRaw ----------
   async function decodeFull(buffer) {
-    if (!window.crossOriginIsolated) throw new Error("Sin aislamiento entre orígenes");
     const { default: LibRaw } = await import(new URL("vendor/libraw/index.js", document.baseURI).href);
     const raw = new LibRaw();
     try {
@@ -51,6 +49,7 @@
   }
 
   // ---------- 2) Vista previa JPEG incrustada ----------
+  // Ojo: en un DNG exportado desde Lightroom esta vista previa puede venir YA editada.
   function findPreviews(buffer) {
     const dv = new DataView(buffer), len = buffer.byteLength;
     const found = []; let orientation = 1;
