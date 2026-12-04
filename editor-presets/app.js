@@ -189,7 +189,7 @@
 
   async function startEditor() {
     dz.hidden = true; $("editor").hidden = false;
-    state.crop = null; closeCrop();
+    state.crop = null; closeCrop(); if (window.resetZoom) window.resetZoom();
     state.previewBase = drawScaled(state.img, PREVIEW_MAX, $("originalCanvas"));
     state.preset = state.preset || window.PRESETS[0];
     history.length = 0; $("undoBtn").disabled = true;
@@ -254,10 +254,11 @@
     out.getContext("2d").drawImage(base, 0, 0);
     try {
       await renderInto(out, state.preset, state.intensity, true);
-      if (token === renderToken) {
-        // la foto editada también hace de fondo desenfocado
-        const sm = document.createElement("canvas"); sm.width = 64; sm.height = Math.round(64 * out.height / out.width);
-        sm.getContext("2d").drawImage(out, 0, 0, sm.width, sm.height);
+      // fondo fijo: la foto sin editar, no cambia al ajustar
+      if (token === renderToken && state._bgBase !== base) {
+        state._bgBase = base;
+        const sm = document.createElement("canvas"); sm.width = 64; sm.height = Math.round(64 * base.height / base.width);
+        sm.getContext("2d").drawImage(base, 0, 0, sm.width, sm.height);
         $("backdrop").style.backgroundImage = `url(${sm.toDataURL("image/jpeg", 0.7)})`;
       }
     } catch (err) { setStatus("Error: " + err.message); }
@@ -290,11 +291,73 @@
   // ---- Ver original (mantener presionado) ----
   const frame = $("frame");
   const showOrig = (on) => frame.classList.toggle("show-original", on);
-  for (const el of [frame, $("holdBtn")]) {
-    el.addEventListener("pointerdown", (e) => { e.preventDefault(); showOrig(true); });
-    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, () => showOrig(false)));
-    el.addEventListener("contextmenu", (e) => e.preventDefault());
-  }
+  const hb = $("holdBtn");
+  hb.addEventListener("pointerdown", (e) => { e.preventDefault(); showOrig(true); });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => hb.addEventListener(ev, () => showOrig(false)));
+  hb.addEventListener("contextmenu", (e) => e.preventDefault());
+  frame.addEventListener("contextmenu", (e) => e.preventDefault());
+
+  // ---- Zoom: pellizcar, arrastrar y doble toque. Mantener presionado = original ----
+  const zoom = { s: 1, x: 0, y: 0 };
+  const pts = new Map();
+  let pinch = null, pan = null, holdT = null, lastTap = 0, moved = false;
+  const applyZoom = () => {
+    const r = frame.getBoundingClientRect(), w = r.width / zoom.s, h = r.height / zoom.s;
+    const mx = (w * (zoom.s - 1)) / 2, my = (h * (zoom.s - 1)) / 2;
+    zoom.x = Math.max(-mx, Math.min(mx, zoom.x)); zoom.y = Math.max(-my, Math.min(my, zoom.y));
+    frame.style.transform = zoom.s > 1.001 ? `translate(${zoom.x}px,${zoom.y}px) scale(${zoom.s})` : "";
+  };
+  window.resetZoom = () => { zoom.s = 1; zoom.x = zoom.y = 0; applyZoom(); };
+  const dist = () => { const [a, b] = [...pts.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  frame.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); frame.setPointerCapture(e.pointerId);
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    clearTimeout(holdT); showOrig(false);
+    if (pts.size === 2) { pinch = { d: dist(), s: zoom.s }; pan = null; moved = true; return; }
+    moved = false; pan = { x: e.clientX, y: e.clientY, zx: zoom.x, zy: zoom.y };
+    holdT = setTimeout(() => { if (!moved && pts.size === 1) showOrig(true); }, 350);
+  });
+  frame.addEventListener("pointermove", (e) => {
+    if (!pts.has(e.pointerId)) return;
+    pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && pts.size === 2) { zoom.s = Math.max(1, Math.min(6, pinch.s * dist() / pinch.d)); applyZoom(); return; }
+    if (pan) {
+      const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
+      if (Math.abs(dx) + Math.abs(dy) > 6) { moved = true; clearTimeout(holdT); showOrig(false); }
+      if (zoom.s > 1) { zoom.x = pan.zx + dx; zoom.y = pan.zy + dy; applyZoom(); }
+    }
+  });
+  const up = (e) => {
+    pts.delete(e.pointerId); clearTimeout(holdT); showOrig(false);
+    if (pts.size < 2) pinch = null;
+    if (pts.size === 1) { const p = [...pts.values()][0]; pan = { x: p.x, y: p.y, zx: zoom.x, zy: zoom.y }; return; }
+    if (pts.size === 0 && !moved && e.type === "pointerup") {
+      const now = Date.now();
+      if (now - lastTap < 300) { if (zoom.s > 1) window.resetZoom(); else { zoom.s = 2.5; applyZoom(); } lastTap = 0; }
+      else lastTap = now;
+    }
+    if (pts.size === 0) pan = null;
+  };
+  ["pointerup", "pointercancel"].forEach((ev) => frame.addEventListener(ev, up));
+  frame.addEventListener("wheel", (e) => { e.preventDefault(); zoom.s = Math.max(1, Math.min(6, zoom.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); applyZoom(); }, { passive: false });
+
+  // ---- Todas las barras se arrastran con el dedo desde cualquier punto ----
+  document.addEventListener("pointerdown", (e) => {
+    const el = e.target;
+    if (!(el instanceof HTMLInputElement) || el.type !== "range" || e.pointerType === "mouse") return;
+    e.preventDefault();
+    const setFrom = (x) => {
+      const r = el.getBoundingClientRect(), min = +el.min || 0, max = el.max === "" ? 100 : +el.max, step = +el.step || 1;
+      const f = Math.max(0, Math.min(1, (x - r.left - 10) / (r.width - 20)));
+      const v = Math.round((min + f * (max - min)) / step) * step;
+      if (+el.value !== v) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); }
+    };
+    setFrom(e.clientX);
+    const mv = (ev) => { ev.preventDefault(); setFrom(ev.clientX); };
+    const end = () => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", end); document.removeEventListener("pointercancel", end); el.dispatchEvent(new Event("change", { bubbles: true })); };
+    document.addEventListener("pointermove", mv, { passive: false });
+    document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+  }, { passive: false });
 
   // ---- Intensidad ----
   let intensityTimer;

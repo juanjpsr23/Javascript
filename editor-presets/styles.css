@@ -45,7 +45,7 @@ button { font:inherit; color:inherit; }
 .backdrop { position:absolute; inset:-40px; background:#000 center/cover no-repeat; filter:blur(40px) brightness(.45) saturate(1.2); transform:scale(1.1); }
 .stage { position:absolute; left:0; right:0; top:calc(env(safe-area-inset-top) + 64px); bottom:calc(var(--dock) + 8px);
   display:grid; place-items:center; padding:0 10px; }
-.frame { position:relative; line-height:0; max-width:100%; max-height:100%; touch-action:none; user-select:none; -webkit-user-select:none; }
+.frame { position:relative; transform-origin:center; will-change:transform; line-height:0; max-width:100%; max-height:100%; touch-action:none; user-select:none; -webkit-user-select:none; }
 .frame canvas { display:block; max-width:100%; max-height:calc(100dvh - var(--dock) - 80px - env(safe-area-inset-top)); width:auto; height:auto; border-radius:6px; }
 .frame .original { position:absolute; inset:0; width:100%; height:100%; max-height:none; opacity:0; transition:opacity .12s; }
 .orig-tag { position:absolute; top:10px; left:50%; transform:translateX(-50%); background:rgba(0,0,0,.6); color:#fff;
@@ -107,7 +107,7 @@ button { font:inherit; color:inherit; }
 .int output { width:28px; text-align:right; font-variant-numeric:tabular-nums; }
 
 /* sliders */
-input[type=range] { -webkit-appearance:none; appearance:none; background:none; height:28px; margin:0; cursor:pointer; touch-action:pan-y; }
+input[type=range] { -webkit-appearance:none; appearance:none; background:none; height:28px; margin:0; cursor:pointer; touch-action:none; }
 input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:linear-gradient(var(--accent),var(--accent)) 0/var(--p,50%) 100% no-repeat, rgba(255,255,255,.2); }
 input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:rgba(255,255,255,.2); }
 input[type=range]::-moz-range-progress { height:4px; border-radius:2px; background:var(--accent); }
@@ -195,3 +195,6 @@ input.ruler::-moz-range-thumb { width:4px; height:34px; border-radius:2px; backg
 .admin-token small { color:var(--muted); font-size:.75rem; }
 .admin-more summary { cursor:pointer; font-size:.85rem; color:var(--muted); padding:.3rem 0; }
 .admin-more .btn { width:100%; margin-top:.4rem; }
+
+#adjRuler, #glAmt, #rbAmt { display:block; width:100%; height:36px; margin:0 0 10px; }
+.stage { overflow:hidden; }

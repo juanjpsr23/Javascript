@@ -70,7 +70,7 @@
         <section class="pane" data-pane="ajustes" hidden>
           <div class="tabs" id="adjTabs"></div>
           <div class="val"><span id="adjName">Exposición</span><b id="adjVal">0</b></div>
-          <input type="range" class="ruler" id="adjRuler" aria-label="Valor del ajuste" />
+          <input type="range" id="adjRuler" aria-label="Valor del ajuste" />
           <div class="chips" id="adjChips"></div>
           <button type="button" class="link" id="adjReset">Restablecer ajustes</button>
         </section>
@@ -100,7 +100,7 @@
           <p class="fx-empty" id="fxEmpty">Toca un efecto para activarlo.</p>
           <div id="glBody" hidden>
             <div class="val"><span>Resplandor · cantidad</span><b id="glAmtOut">80</b></div>
-            <input type="range" class="ruler" id="glAmt" min="1" max="100" value="80" />
+            <input type="range" id="glAmt" min="1" max="100" value="80" />
           </div>
           <div id="rbBody" hidden>
             <div class="tabs center" id="rbModes">
@@ -109,7 +109,7 @@
               <button type="button" class="tab" data-mode="zoom">Zoom</button>
             </div>
             <div class="val"><span>Cantidad</span><b id="rbAmtOut">60</b></div>
-            <input type="range" class="ruler" id="rbAmt" min="1" max="100" value="60" />
+            <input type="range" id="rbAmt" min="1" max="100" value="60" />
             <label class="mini"><span>Zona nítida del centro</span><input type="range" id="rbSize" min="0" max="100" value="40" /><output id="rbSizeOut">40</output></label>
           </div>
         </section>
