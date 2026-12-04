@@ -47,8 +47,7 @@
       ["SplitToningHighlightSaturation", "Luces · saturación", 0, 100, 1]]],
     ["Efectos", [
       ["PostCropVignetteAmount", "Viñeta", -100, 100, 1],
-      ["GrainAmount", "Grano", 0, 100, 1],
-      ["Glow", "Resplandor", 0, 100, 1]]],
+      ["GrainAmount", "Grano", 0, 100, 1]]],
   ];
   const DEFAULTS = { Temperature: 5000 };
 

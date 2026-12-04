@@ -279,8 +279,10 @@
     const amt = g("EdgeBlurAmount") / 100, spin = g("EdgeBlurSpin", 60) / 100;
     const start = 0.15 + 0.6 * g("EdgeBlurSize", 40) / 100, feather = 0.1 + 0.6 * g("EdgeBlurFeather", 50) / 100;
     const cx = w / 2, cy = h / 2 + (g("EdgeBlurCenterY") / 100) * h, hw = w / 2, hh = h / 2;
-    const maxAng = 0.3 * amt * spin, maxZoom = 0.3 * amt * (1 - spin * 0.85);
-    const S = 24;
+    const echo = g("EdgeBlurSteps") > 0;            // modo "cortado": copias separadas
+    const maxAng = (echo ? 0.22 : 0.3) * amt * spin, maxZoom = 0.3 * amt * (1 - spin * 0.85);
+    const S = echo ? g("EdgeBlurSteps") : 24;
+    const wts = []; for (let k = 0; k < S; k++) wts.push(echo ? Math.pow(0.72, k) : 1);
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const dx = x - cx, dy = y - cy;
@@ -291,20 +293,52 @@
         const ang = maxAng * m, zm = maxZoom * m;
         let sr = 0, sg = 0, sb = 0, n = 0;
         for (let k = 0; k < S; k++) {
-          const t = k / (S - 1) - 0.5;
+          const t = echo ? -k / (S - 1) : k / (S - 1) - 0.5;   // cortado: copias que van quedando atrás
           const a = a0 + t * ang, rr = r * (1 + t * zm);
           const px = Math.round(cx + Math.cos(a) * rr), py = Math.round(cy + Math.sin(a) * rr);
           if (px < 0 || py < 0 || px >= w || py >= h) continue;
           const j = (py * w + px) * 4;
-          sr += src[j]; sg += src[j + 1]; sb += src[j + 2]; n++;
+          const wk = wts[k];
+          if (echo) {   // las luces de las copias se suman ("aclarar"), como en una exposición múltiple
+            sr = Math.max(sr, src[j] * wk); sg = Math.max(sg, src[j + 1] * wk); sb = Math.max(sb, src[j + 2] * wk);
+            n += wk;
+          } else { sr += src[j]; sg += src[j + 1]; sb += src[j + 2]; n++; }
         }
         if (!n) continue;
         const i = (y * w + x) * 4;
+        if (echo) {
+          const o = (y * w + x) * 4, mix = m;   // mezcla original + copias más claras
+          data[i] = src[o] + (Math.max(src[o], sr) - src[o]) * mix * 0.9 + 0 ;
+          data[i + 1] = src[o + 1] + (Math.max(src[o + 1], sg) - src[o + 1]) * mix * 0.9;
+          data[i + 2] = src[o + 2] + (Math.max(src[o + 2], sb) - src[o + 2]) * mix * 0.9;
+          // un poco de desenfoque suave detrás para unir las copias
+          continue;
+        }
         data[i] = sr / n; data[i + 1] = sg / n; data[i + 2] = sb / n;
       }
     }
   }
 
-  const api = { parseXMP, process, curveTable, radialBlur: spiralEdgeBlur };
+  /*
+   * Resplandor de luces (Glow) como efecto aparte.
+   *  amount 0…100  fuerza · range 0…100 cuántas luces brillan · spread 0…100 tamaño del halo
+   *  warmth -100…100 color del halo (negativo = frío/azul, positivo = cálido)
+   */
+  function glowLights(imageData, { amount = 80, range = 34, spread = 40, warmth = -49 } = {}) {
+    const { width: w, height: h, data } = imageData, N = w * h, long = Math.max(w, h);
+    const L = new Float32Array(N), thr = 1 - 0.5 * (range / 100) - 0.15;
+    for (let p = 0, i = 0; p < N; p++, i += 4)
+      L[p] = smooth(thr, 1, (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255);
+    const glow = bigBlur(L, w, h, long * (0.015 + 0.05 * spread / 100));
+    const k = (amount / 100) * 1.4, gw = warmth / 100, col = [1 + 0.25 * gw, 1, 1 - 0.25 * gw];
+    for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
+      const gv = glow(x, y) * k; if (gv < 0.002) continue;
+      const i = p * 4;
+      for (let c = 0; c < 3; c++) { const v = data[i + c] / 255; data[i + c] = (1 - (1 - v) * (1 - Math.min(1, gv * col[c]))) * 255; }
+    }
+    return imageData;
+  }
+
+  const api = { parseXMP, process, curveTable, radialBlur: spiralEdgeBlur, glowLights };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Lightroom = api;
 })(typeof window !== "undefined" ? window : globalThis);

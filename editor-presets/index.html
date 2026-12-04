@@ -47,12 +47,24 @@
 
         <div class="fx">
           <label class="fx-toggle">
+            <input type="checkbox" id="glOn" />
+            <span>Resplandor de luces</span>
+          </label>
+          <div class="fx-body" id="glBody" hidden>
+            <label class="field small"><span>Cantidad <output id="glAmtOut">80</output></span>
+              <input type="range" id="glAmt" min="1" max="100" value="80" /></label>
+          </div>
+        </div>
+
+        <div class="fx">
+          <label class="fx-toggle">
             <input type="checkbox" id="rbOn" />
             <span>Radial Blur</span>
           </label>
           <div class="fx-body" id="rbBody" hidden>
             <div class="seg" role="radiogroup" aria-label="Tipo de Radial Blur">
-              <button type="button" class="seg-btn active" data-mode="spin">Giro</button>
+              <button type="button" class="seg-btn active" data-mode="echo">Cortado</button>
+              <button type="button" class="seg-btn" data-mode="spin">Giro suave</button>
               <button type="button" class="seg-btn" data-mode="zoom">Zoom</button>
             </div>
             <label class="field small"><span>Cantidad <output id="rbAmtOut">60</output></span>

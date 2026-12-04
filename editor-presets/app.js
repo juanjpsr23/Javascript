@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const PREVIEW_MAX = 1400, THUMB = 220, EXPORT_MAX = 8000;
 
-  const state = { radial: { on: false, mode: "spin", amount: 60, size: 40 }, img: null, preset: null, intensity: 1, lutCache: new Map(), previewBase: null };
+  const state = { glow: { on: false, amount: 80 }, radial: { on: false, mode: "echo", amount: 60, size: 40 }, img: null, preset: null, intensity: 1, lutCache: new Map(), previewBase: null };
 
   // ---------- Carga de LUT .cube ----------
   async function loadLUT(url) {
@@ -128,11 +128,13 @@
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
     await applyPreset(id, preset, intensity);
+    if (withFx && state.glow.on && window.Lightroom) Lightroom.glowLights(id, { amount: state.glow.amount });
     const rb = state.radial;
     if (withFx && rb.on && window.Lightroom) {
       Lightroom.radialBlur(id, {
-        EdgeBlurAmount: rb.amount, EdgeBlurSpin: rb.mode === "spin" ? 100 : 0,
-        EdgeBlurSize: rb.size, EdgeBlurFeather: 60, EdgeBlurCenterY: 0,
+        EdgeBlurAmount: rb.amount, EdgeBlurSpin: rb.mode === "zoom" ? 0 : 100,
+        EdgeBlurSteps: rb.mode === "echo" ? 6 : 0,
+        EdgeBlurSize: rb.size, EdgeBlurFeather: rb.mode === "echo" ? 35 : 60, EdgeBlurCenterY: 0,
       });
     }
     ctx.putImageData(id, 0, 0);
@@ -222,6 +224,14 @@
     state.intensity = e.target.value / 100;
     $("intensityOut").textContent = e.target.value + "%";
     clearTimeout(intensityTimer); intensityTimer = setTimeout(updatePreview, 120);
+  };
+
+  // ---- Resplandor de luces ----
+  let glTimer;
+  $("glOn").onchange = (e) => { state.glow.on = e.target.checked; $("glBody").hidden = !e.target.checked; updatePreview(); };
+  $("glAmt").oninput = (e) => {
+    state.glow.amount = +e.target.value; $("glAmtOut").textContent = e.target.value;
+    clearTimeout(glTimer); glTimer = setTimeout(updatePreview, 150);
   };
 
   // ---- Radial Blur ----
