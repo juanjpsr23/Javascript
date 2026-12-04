@@ -45,6 +45,23 @@
           <input type="range" id="intensity" min="0" max="100" value="100" />
         </label>
 
+        <div class="fx">
+          <label class="fx-toggle">
+            <input type="checkbox" id="rbOn" />
+            <span>Radial Blur</span>
+          </label>
+          <div class="fx-body" id="rbBody" hidden>
+            <div class="seg" role="radiogroup" aria-label="Tipo de Radial Blur">
+              <button type="button" class="seg-btn active" data-mode="spin">Giro</button>
+              <button type="button" class="seg-btn" data-mode="zoom">Zoom</button>
+            </div>
+            <label class="field small"><span>Cantidad <output id="rbAmtOut">60</output></span>
+              <input type="range" id="rbAmt" min="1" max="100" value="60" /></label>
+            <label class="field small"><span>Zona nítida del centro <output id="rbSizeOut">40</output></span>
+              <input type="range" id="rbSize" min="0" max="100" value="40" /></label>
+          </div>
+        </div>
+
         <div class="actions">
           <button class="btn primary" id="downloadBtn">Descargar foto</button>
           <button class="btn ghost" id="newBtn">Subir otra foto</button>

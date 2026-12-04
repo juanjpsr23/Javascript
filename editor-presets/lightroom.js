@@ -264,6 +264,47 @@
     return imageData;
   }
 
-  const api = { parseXMP, process, curveTable };
+  /*
+   * Radial Blur (como el de Photoshop): Giro (spin) o Zoom, con el centro nítido.
+   *  EdgeBlurAmount  0…100  fuerza del desenfoque
+   *  EdgeBlurSize    0…100  tamaño de la zona nítida del centro
+   *  EdgeBlurFeather 0…100  suavidad de la transición
+   *  EdgeBlurSpin    0…100  0 = solo zoom (hacia afuera), 100 = solo giro; en medio = espiral
+   *  EdgeBlurCenterY -50…50 mueve el centro nítido (negativo = más arriba → se desenfoca más el borde de abajo)
+   */
+  function spiralEdgeBlur(imageData, lr) {
+    const g = (k, d = 0) => (lr[k] === undefined ? d : lr[k]);
+    const { width: w, height: h, data } = imageData;
+    const src = data.slice();
+    const amt = g("EdgeBlurAmount") / 100, spin = g("EdgeBlurSpin", 60) / 100;
+    const start = 0.15 + 0.6 * g("EdgeBlurSize", 40) / 100, feather = 0.1 + 0.6 * g("EdgeBlurFeather", 50) / 100;
+    const cx = w / 2, cy = h / 2 + (g("EdgeBlurCenterY") / 100) * h, hw = w / 2, hh = h / 2;
+    const maxAng = 0.3 * amt * spin, maxZoom = 0.3 * amt * (1 - spin * 0.85);
+    const S = 24;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const dx = x - cx, dy = y - cy;
+        const d = Math.sqrt((dx / hw) ** 2 + (dy / hh) ** 2) / Math.SQRT2;
+        const m = smooth(start, start + feather, d);
+        if (m < 0.01) continue;
+        const r = Math.sqrt(dx * dx + dy * dy), a0 = Math.atan2(dy, dx);
+        const ang = maxAng * m, zm = maxZoom * m;
+        let sr = 0, sg = 0, sb = 0, n = 0;
+        for (let k = 0; k < S; k++) {
+          const t = k / (S - 1) - 0.5;
+          const a = a0 + t * ang, rr = r * (1 + t * zm);
+          const px = Math.round(cx + Math.cos(a) * rr), py = Math.round(cy + Math.sin(a) * rr);
+          if (px < 0 || py < 0 || px >= w || py >= h) continue;
+          const j = (py * w + px) * 4;
+          sr += src[j]; sg += src[j + 1]; sb += src[j + 2]; n++;
+        }
+        if (!n) continue;
+        const i = (y * w + x) * 4;
+        data[i] = sr / n; data[i + 1] = sg / n; data[i + 2] = sb / n;
+      }
+    }
+  }
+
+  const api = { parseXMP, process, curveTable, radialBlur: spiralEdgeBlur };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Lightroom = api;
 })(typeof window !== "undefined" ? window : globalThis);

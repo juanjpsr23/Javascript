@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const PREVIEW_MAX = 1400, THUMB = 220, EXPORT_MAX = 8000;
 
-  const state = { img: null, preset: null, intensity: 1, lutCache: new Map(), previewBase: null };
+  const state = { radial: { on: false, mode: "spin", amount: 60, size: 40 }, img: null, preset: null, intensity: 1, lutCache: new Map(), previewBase: null };
 
   // ---------- Carga de LUT .cube ----------
   async function loadLUT(url) {
@@ -124,10 +124,18 @@
     canvas.getContext("2d").drawImage(img, (W(img) - side) / 2, (H(img) - side) / 2, side, side, 0, 0, size, size);
     return canvas;
   }
-  async function renderInto(canvas, preset, intensity) {
+  async function renderInto(canvas, preset, intensity, withFx = false) {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    ctx.putImageData(await applyPreset(id, preset, intensity), 0, 0);
+    await applyPreset(id, preset, intensity);
+    const rb = state.radial;
+    if (withFx && rb.on && window.Lightroom) {
+      Lightroom.radialBlur(id, {
+        EdgeBlurAmount: rb.amount, EdgeBlurSpin: rb.mode === "spin" ? 100 : 0,
+        EdgeBlurSize: rb.size, EdgeBlurFeather: 60, EdgeBlurCenterY: 0,
+      });
+    }
+    ctx.putImageData(id, 0, 0);
   }
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
   const setStatus = (t) => ($("status").textContent = t);
@@ -205,7 +213,7 @@
     const out = $("editedCanvas"), base = state.previewBase;
     out.width = base.width; out.height = base.height;
     out.getContext("2d").drawImage(base, 0, 0);
-    try { await renderInto(out, state.preset, state.intensity); setStatus(state.preset.name); }
+    try { await renderInto(out, state.preset, state.intensity, true); setStatus(state.preset.name); }
     catch (err) { setStatus("Error: " + err.message); }
   }
 
@@ -215,6 +223,17 @@
     $("intensityOut").textContent = e.target.value + "%";
     clearTimeout(intensityTimer); intensityTimer = setTimeout(updatePreview, 120);
   };
+
+  // ---- Radial Blur ----
+  let rbTimer;
+  const rbChanged = () => { clearTimeout(rbTimer); rbTimer = setTimeout(updatePreview, 150); };
+  $("rbOn").onchange = (e) => { state.radial.on = e.target.checked; $("rbBody").hidden = !e.target.checked; updatePreview(); };
+  document.querySelectorAll(".seg-btn").forEach((b) => b.onclick = () => {
+    document.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+    state.radial.mode = b.dataset.mode; updatePreview();
+  });
+  $("rbAmt").oninput = (e) => { state.radial.amount = +e.target.value; $("rbAmtOut").textContent = e.target.value; rbChanged(); };
+  $("rbSize").oninput = (e) => { state.radial.size = +e.target.value; $("rbSizeOut").textContent = e.target.value; rbChanged(); };
 
   $("compare").oninput = (e) => {
     const v = +e.target.value;
@@ -229,7 +248,7 @@
     await nextFrame();
     try {
       const full = drawScaled(state.img, EXPORT_MAX);
-      await renderInto(full, state.preset, state.intensity);
+      await renderInto(full, state.preset, state.intensity, true);
       full.toBlob((blob) => {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
