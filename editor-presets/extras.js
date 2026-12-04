@@ -148,32 +148,37 @@
     for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - o[i + j] / 255);
   }
 
-  // ---- Ojo de pez circular: la foto dentro de un círculo deformado, fuera negro con grano ----
+  // ---- Ojo de pez circular: el centro casi igual, solo se curvan los bordes; fuera, negro grisáceo con el color de la foto y ruido ----
   function fisheyeFx(id, k) {
     const { width: w, height: h, data: d } = id, src = d.slice();
-    const R = Math.min(w * 0.5, h * 0.5) * 1.02 + Math.max(0, h - w) * 0, cx = w / 2, cy = h * 0.5 + Math.max(0, h - w) * 0.04;
-    const Rr = Math.min(w * 0.53, h * 0.47);
-    const K = 0.6 + 0.9 * k, tk = Math.tan(K);              // fuerza de la deformación
-    const span = Math.hypot(w, h) * (0.34 + 0.08 * (1 - k)); // cuánto de la foto entra en el círculo
+    const cx = w / 2, cy = h / 2, Rr = Math.min(w * 0.53, h * 0.47);
+    const c = 0.25 + 0.75 * k;                       // cuánto se aprietan los bordes
+    let mr = 0, mg = 0, mb = 0, cnt = 0;              // color medio de la foto
+    for (let p = 0; p < src.length; p += 64) { mr += src[p]; mg += src[p + 1]; mb += src[p + 2]; cnt++; }
+    mr /= cnt; mg /= cnt; mb /= cnt;
     let seed = 99; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) / Rr;
-      if (r > 1.012) {   // fuera del círculo: negro profundo con grano y un poco de color
-        const n = (rnd() - 0.5) * 14 + 8;
-        d[i] = n * 0.9; d[i + 1] = n * 0.85; d[i + 2] = n; continue;
+      if (r > 1) {
+        const spill = Math.exp(-(r - 1) / 0.18) * 0.35;   // un poco de luz que se escapa del lente
+        const n = (rnd() + rnd() - 1) * 16;
+        d[i] = 14 + mr * (0.14 + spill) + n; d[i + 1] = 14 + mg * (0.14 + spill) + n; d[i + 2] = 16 + mb * (0.14 + spill) + n;
+        continue;
       }
-      const rs = Math.tan(Math.min(r, 1) * K) / tk * span, a = Math.atan2(dy, dx);
-      let sx = w / 2 + Math.cos(a) * rs, sy = h / 2 + Math.sin(a) * rs;
+      // centro casi igual (escala ~1); hacia el borde se comprime suave sin salirse de la foto
+      const dist = r * Rr, ca = Math.abs(dx) / (dist || 1), sa = Math.abs(dy) / (dist || 1);
+      const maxD = Math.min(ca > 1e-6 ? (w / 2) / ca : 1e9, sa > 1e-6 ? (h / 2) / sa : 1e9);
+      const z = 1 - 0.12 * c, q = dist ? maxD * Math.tanh(z * dist * (1 + 0.6 * c) / maxD) / (1 + 0.6 * c) * (1 + 0.6 * c) / dist : z;
+      let sx = cx + dx * q, sy = cy + dy * q;
       sx = Math.max(0, Math.min(w - 1.001, sx)); sy = Math.max(0, Math.min(h - 1.001, sy));
       const x0 = sx | 0, y0 = sy | 0, fx = sx - x0, fy = sy - y0, j = (y0 * w + x0) * 4;
-      // viñeta interior del lente y borde brillante (reflejo del vidrio)
-      const vig = 1 - 0.55 * Math.pow(r, 3.2);
-      const rim = Math.exp(-Math.pow((r - 0.99) / 0.008, 2)) * 0.9 + Math.exp(-Math.pow((r - 0.95) / 0.035, 2)) * 0.25;
-      const edge = Math.min(1, Math.max(0, (1.012 - r) / 0.012));
-      for (let c = 0; c < 3; c++) {
-        const v = (src[j + c] * (1 - fx) + src[j + 4 + c] * fx) * (1 - fy) + (src[j + w * 4 + c] * (1 - fx) + src[j + w * 4 + 4 + c] * fx) * fy;
-        const lit = Math.min(255, v * vig * (1 + rim * 1.6) + rim * 22);
-        d[i + c] = lit * edge + 8 * (1 - edge);
+      const vig = 1 - 0.45 * Math.pow(r, 4);
+      const rim = Math.exp(-Math.pow((r - 0.99) / 0.008, 2)) * 0.6 + Math.exp(-Math.pow((r - 0.95) / 0.035, 2)) * 0.15;
+      const edge = Math.min(1, (1 - r) / 0.008);
+      for (let ch = 0; ch < 3; ch++) {
+        const v = (src[j + ch] * (1 - fx) + src[j + 4 + ch] * fx) * (1 - fy) + (src[j + w * 4 + ch] * (1 - fx) + src[j + w * 4 + 4 + ch] * fx) * fy;
+        const out = [14 + mr * 0.49, 14 + mg * 0.49, 16 + mb * 0.49][ch];
+        d[i + ch] = Math.min(255, v * vig * (1 + rim * 1.6) + rim * 18) * edge + out * (1 - edge);
       }
     }
   }
