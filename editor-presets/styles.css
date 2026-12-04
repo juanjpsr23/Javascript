@@ -247,3 +247,17 @@ input.ruler::-moz-range-thumb { width:4px; height:34px; border-radius:2px; backg
 .tile.locked::after { content:""; position:absolute; inset:0; background:rgba(0,0,0,.35); backdrop-filter:blur(2px); }
 /* ---------- Curvas ---------- */
 #curveCanvas { display:block; width:100%; height:200px; background:rgba(0,0,0,.25); border-radius:12px; touch-action:none; margin:6px 0 4px; }
+
+/* ---------- Panel casi transparente: la foto siempre se ve detrás ---------- */
+.sheet { background:linear-gradient(rgba(8,8,10,.05), rgba(8,8,10,.45)); backdrop-filter:none; -webkit-backdrop-filter:none; border-top:0; }
+.sheet, .sheet * { text-shadow:0 1px 3px rgba(0,0,0,.8); }
+.sheet .chip span, .tools .tool span { filter:drop-shadow(0 1px 2px rgba(0,0,0,.7)); }
+.sheet .chip { background:rgba(0,0,0,.28); }
+#curveCanvas { background:transparent; box-shadow:inset 0 0 0 1px rgba(255,255,255,.25); }
+.tools { background:rgba(8,8,10,.55); }
+.sheet, .sheet .tabs, .sheet .chips, .sheet .val, .sheet .link, .sheet .presets, .sheet .fx-empty { transition:opacity .15s, background .15s; }
+/* mientras arrastras: todo desaparece menos el control que estás usando */
+body.adjusting .sheet { background:transparent; }
+body.adjusting .sheet .tabs, body.adjusting .sheet .chips, body.adjusting .sheet .link,
+body.adjusting .sheet .presets, body.adjusting .sheet .fx-empty, body.adjusting .grab { opacity:.08; }
+body.adjusting #curveCanvas { box-shadow:none; }

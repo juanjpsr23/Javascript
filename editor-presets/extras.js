@@ -315,3 +315,13 @@
     pg.hidden = false; $("dropzone").scrollTop = 0;
   }
 })();
+// Mientras arrastras una barra o la curva, el panel se vuelve transparente para ver la foto
+(function () {
+  const sheet = document.querySelector(".sheet");
+  sheet.addEventListener("pointerdown", (e) => {
+    if (!e.target.matches('input[type="range"], #curveCanvas')) return;
+    document.body.classList.add("adjusting");
+    const off = () => { document.body.classList.remove("adjusting"); removeEventListener("pointerup", off); removeEventListener("pointercancel", off); };
+    addEventListener("pointerup", off); addEventListener("pointercancel", off);
+  }, true);
+})();
