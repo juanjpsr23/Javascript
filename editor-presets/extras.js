@@ -237,13 +237,13 @@
     grano: { label: "Grano 35mm", file: "textures/grano-35mm.jpg", mode: "overlay", amount: 60 },
     papel: { label: "Papel escaneado", file: "textures/papel-escaneo.jpg", mode: "overlay", amount: 70 },
     prisma: { label: "Prisma", file: "textures/prisma.jpg", mode: "screen", amount: 70 },
-    l_cristal: { label: "Light · Cristal", file: "textures/light-cristal.jpg", mode: "screen", amount: 80, pack: "lights" },
-    l_arcoiris: { label: "Light · Arcoíris", file: "textures/light-arcoiris.jpg", mode: "screen", amount: 80, pack: "lights" },
-    l_azul: { label: "Light · Azul", file: "textures/light-azul.jpg", mode: "screen", amount: 80, pack: "lights" },
-    l_pelicula: { label: "Light · Película", file: "textures/light-pelicula.jpg", mode: "screen", amount: 80, pack: "lights" },
-    t_rayado: { label: "Textura · Rayado", file: "textures/tex-rayado.jpg", mode: "screen", amount: 70 },
-    t_granoluz: { label: "Textura · Grano de luz", file: "textures/tex-grano-luz.jpg", mode: "screen", amount: 45 },
-    t_papel: { label: "Textura · Papel", file: "textures/tex-papel.jpg", mode: "multiply", amount: 80 },
+    l_cristal: { label: "Cristal", file: "textures/light-cristal.jpg", mode: "screen", amount: 80, pack: "lights" },
+    l_arcoiris: { label: "Arcoíris", file: "textures/light-arcoiris.jpg", mode: "screen", amount: 80, pack: "lights" },
+    l_azul: { label: "Azul", file: "textures/light-azul.jpg", mode: "screen", amount: 80, pack: "lights" },
+    l_pelicula: { label: "Película", file: "textures/light-pelicula.jpg", mode: "screen", amount: 80, pack: "lights" },
+    t_rayado: { label: "Rayado", file: "textures/tex-rayado.jpg", mode: "screen", amount: 70 },
+    t_granoluz: { label: "Grano de luz", file: "textures/tex-grano-luz.jpg", mode: "screen", amount: 45 },
+    t_papel: { label: "Papel", file: "textures/tex-papel.jpg", mode: "multiply", amount: 80 },
     marco: { label: "Marco de película", file: "textures/marco-pelicula.jpg", mode: "multiply", amount: 100 },
   };
   const texCache = {};
@@ -270,9 +270,20 @@
       }
     }
   }
-  const texRow = document.createElement("div"); texRow.className = "chips fx-chips tex-chips";
-  const texTitle = document.createElement("p"); texTitle.className = "tex-title"; texTitle.textContent = "Texturas 4K";
-  chips.after(texTitle, texRow);
+  // Submenús: Efectos | Texturas
+  const fxTabs = document.createElement("div"); fxTabs.className = "tabs center fx-tabs";
+  fxTabs.innerHTML = '<button type="button" class="tab active" data-v="fx">Efectos</button><button type="button" class="tab" data-v="tex">Texturas</button>';
+  const texRow = document.createElement("div"); texRow.className = "tex-grid"; texRow.hidden = true;
+  const groups = {};
+  [["base", "Clásicas"], ["lights", "Lights"], ["tex", "Texturas"]].forEach(([g, t]) => {
+    const h = document.createElement("p"); h.className = "tex-title"; h.textContent = t;
+    const row = document.createElement("div"); row.className = "tex-row"; texRow.append(h, row); groups[g] = row;
+  });
+  chips.before(fxTabs); chips.after(texRow);
+  fxTabs.querySelectorAll(".tab").forEach((t) => (t.onclick = () => {
+    fxTabs.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+    const tex = t.dataset.v === "tex"; texRow.hidden = !tex; chips.hidden = tex;
+  }));
   Object.entries(TEX).forEach(([k, f]) => { FX["tex_" + k] = { label: f.label, amount: f.amount }; });
   Object.entries(FX).forEach(([k, f]) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.id = "fx-" + k;
@@ -285,7 +296,8 @@
       else { st.fx2[k].on = true; app().fxSelect(k); }
       app().updatePreview();
     };
-    (k.startsWith("tex_") ? texRow : chips).appendChild(b);
+    if (k.startsWith("tex_")) { const tk = k.slice(4); groups[TEX[tk].pack === "lights" ? "lights" : tk.startsWith("t_") ? "tex" : "base"].appendChild(b); }
+    else chips.appendChild(b);
   });
   $("sfAmt").addEventListener("input", (e) => {
     const k = $("sfBody").dataset.k, st = app().state; if (!k) return;

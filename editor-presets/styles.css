@@ -136,7 +136,7 @@ input.ruler::-moz-range-thumb { width:4px; height:34px; border-radius:2px; backg
 .chip.active span { background:var(--accent); color:var(--on-accent); }
 .chip.changed::after { content:""; position:absolute; top:2px; right:12px; width:7px; height:7px; border-radius:50%; background:var(--accent); }
 .chip.active.changed::after { background:#fff; }
-.fx-chips { justify-content:center; gap:22px; padding-top:2px; }
+.fx-chips { justify-content:safe center; gap:22px; padding-top:2px; }
 .fx-chips .chip { width:84px; }
 .chip.on span { background:var(--accent); color:var(--on-accent); }
 .chip.on { color:var(--accent); }
@@ -263,3 +263,12 @@ body.adjusting .sheet .presets, body.adjusting .sheet .fx-empty, body.adjusting 
 body.adjusting #curveCanvas { box-shadow:none; }
 .tex-title { margin:10px 16px 2px; font-size:12px; color:var(--muted); text-transform:uppercase; letter-spacing:.06em; }
 .tex-thumb { display:block; width:30px; height:30px; border-radius:8px; background:#333 center/cover; }
+
+/* Efectos: submenús */
+.fx-tabs { margin-bottom:8px; }
+.tex-grid { max-height:34vh; overflow-y:auto; padding:0 14px 6px; scrollbar-width:none; }
+.tex-grid .tex-title { margin:6px 2px 6px; }
+.tex-row { display:grid; grid-template-columns:repeat(auto-fill, minmax(78px, 1fr)); gap:10px; }
+.tex-row .chip { width:auto; flex-direction:column; font-size:11px; line-height:1.2; text-align:center; }
+.tex-row .tex-thumb { width:100%; height:auto; aspect-ratio:3/4; border-radius:10px; margin-bottom:4px; }
+.tex-row .chip.on .tex-thumb { box-shadow:0 0 0 2px var(--accent); }
