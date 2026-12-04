@@ -23,9 +23,16 @@
  *       vignette      0 … 1
  *       grain         0 … 1
  *
+ *  3) Con valores de Lightroom (lr: {...}): se generan automáticamente con
+ *     convertir.html a partir de tu preset .xmp o un DNG con el preset aplicado.
+ *
  *  Puedes combinar ambos: los ajustes se aplican primero y el LUT después.
  */
 window.PRESETS = [
+  // Convertido de tu preset de Lightroom (DSC09248.dng)
+  { id: "preset-01", name: "Mi Preset 01",
+    lr: {"Temperature":4500, "Tint":25, "Exposure2012":0, "Contrast2012":-19, "Highlights2012":9, "Shadows2012":-29, "Whites2012":10, "Blacks2012":6, "Texture":94, "Clarity2012":31, "Dehaze":13, "Vibrance":0, "Saturation":0, "Sharpness":63, "GrainAmount":25, "GrainSize":25, "PostCropVignetteAmount":-17, "PostCropVignetteMidpoint":50, "PostCropVignetteFeather":50, "PostCropVignetteRoundness":0, "Glow":23, "GlowRange":34, "GlowWarmth":-49, "GlowSpread":40, "SplitToningShadowHue":238, "SplitToningShadowSaturation":29, "SplitToningHighlightHue":204, "SplitToningHighlightSaturation":30, "SplitToningBalance":0, "ColorGradeMidtoneHue":209, "ColorGradeMidtoneSat":26, "ColorGradeGlobalHue":0, "ColorGradeGlobalSat":0, "ColorGradeShadowLum":0, "ColorGradeMidtoneLum":0, "ColorGradeHighlightLum":0, "ColorGradeBlending":50, "HSLHue":[0,0,-21,0,0,0,0,0], "HSLSaturation":[0,-8,21,0,0,0,0,0], "HSLLuminance":[16,38,0,0,0,0,0,0], "WhiteBalance":"Custom", "ToneCurve":[[0,0],[75,57],[123,129],[196,188],[255,242]]} },
+
   { id: "golden", name: "Golden Hour",
     exposure: 0.1, contrast: 0.15, temperature: 0.45, tint: 0.05, saturation: 0.1,
     highlights: -0.2, shadows: 0.15,

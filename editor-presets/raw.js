@@ -23,6 +23,7 @@
     try {
       await raw.open(new Uint8Array(buffer), {
         useCameraWb: true,   // balance de blancos de la cámara
+        bright: 1.35,        // brillo base parecido al revelado de Lightroom
         outputBps: 8,
         outputColor: 1,      // sRGB
         userQual: 3,         // interpolación AHD

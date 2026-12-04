@@ -53,6 +53,7 @@
   const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
   async function applyPreset(imageData, preset, intensity) {
+    if (preset.lr && window.Lightroom) return Lightroom.process(imageData, preset.lr, intensity);
     const lut = preset.lut ? await loadLUT(preset.lut) : null;
     const p = Object.assign({ exposure: 0, contrast: 0, highlights: 0, shadows: 0, temperature: 0,
       tint: 0, saturation: 0, fade: 0, shadowTintAmount: 0, highlightTintAmount: 0, vignette: 0, grain: 0 }, preset);

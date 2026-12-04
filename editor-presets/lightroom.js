@@ -1,0 +1,269 @@
+/*
+ * Motor estilo Lightroom.
+ *  - parseXMP(texto)  → lee los ajustes "crs:" de un preset (.xmp) o de un DNG con preset.
+ *  - process(imageData, lr, intensidad) → aplica esos ajustes a una imagen.
+ *
+ * Lightroom no publica sus fórmulas exactas; aquí cada control está aproximado
+ * para que se comporte igual en dirección y fuerza parecida.
+ */
+(function (root) {
+  "use strict";
+
+  // ======================= LECTOR DE XMP =======================
+  const NUM_KEYS = ["Temperature", "Tint", "Exposure2012", "Contrast2012", "Highlights2012", "Shadows2012",
+    "Whites2012", "Blacks2012", "Texture", "Clarity2012", "Dehaze", "Vibrance", "Saturation",
+    "Sharpness", "GrainAmount", "GrainSize", "PostCropVignetteAmount", "PostCropVignetteMidpoint",
+    "PostCropVignetteFeather", "PostCropVignetteRoundness", "Glow", "GlowRange", "GlowWarmth", "GlowSpread",
+    "SplitToningShadowHue", "SplitToningShadowSaturation", "SplitToningHighlightHue", "SplitToningHighlightSaturation",
+    "SplitToningBalance", "ColorGradeMidtoneHue", "ColorGradeMidtoneSat", "ColorGradeGlobalHue", "ColorGradeGlobalSat",
+    "ColorGradeShadowLum", "ColorGradeMidtoneLum", "ColorGradeHighlightLum", "ColorGradeBlending"];
+  const BANDS = ["Red", "Orange", "Yellow", "Green", "Aqua", "Blue", "Purple", "Magenta"];
+
+  function parseXMP(text) {
+    // Solo la descripción principal (se ignoran los "Look" de perfiles como Adobe Color)
+    const lookAt = text.search(/<crs:Look\b/);
+    const main = lookAt > 0 ? text.slice(0, lookAt) : text;
+    const out = {};
+    const get = (k) => {
+      const m = main.match(new RegExp("crs:" + k + '="([^"]*)"')) ||
+                main.match(new RegExp("<crs:" + k + ">([^<]*)</crs:" + k + ">"));
+      return m ? parseFloat(m[1]) : undefined;
+    };
+    for (const k of NUM_KEYS) { const v = get(k); if (v !== undefined && !isNaN(v)) out[k] = v; }
+    for (const t of ["Hue", "Saturation", "Luminance"]) {
+      const arr = BANDS.map((b) => get(t + "Adjustment" + b) || 0);
+      if (arr.some((v) => v)) out["HSL" + t] = arr;
+    }
+    const wb = main.match(/crs:WhiteBalance="([^"]*)"/);
+    if (wb && !/As Shot/i.test(wb[1])) out.WhiteBalance = wb[1]; else { delete out.Temperature; delete out.Tint; }
+    for (const [key, name] of [["ToneCurve", "ToneCurvePV2012"], ["ToneCurveRed", "ToneCurvePV2012Red"],
+      ["ToneCurveGreen", "ToneCurvePV2012Green"], ["ToneCurveBlue", "ToneCurvePV2012Blue"]]) {
+      const m = main.match(new RegExp("<crs:" + name + ">([\\s\\S]*?)</crs:" + name + ">"));
+      if (!m) continue;
+      const pts = [...m[1].matchAll(/<rdf:li>\s*(\d+)\s*,\s*(\d+)\s*<\/rdf:li>/g)].map((x) => [+x[1], +x[2]]);
+      const identity = pts.length === 2 && pts[0][0] === 0 && pts[0][1] === 0 && pts[1][0] === 255 && pts[1][1] === 255;
+      if (pts.length >= 2 && !identity) out[key] = pts;
+    }
+    return out;
+  }
+
+  // ======================= UTILIDADES =======================
+  const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
+  const smooth = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+
+  // Curva monótona (Fritsch–Carlson) a partir de puntos 0–255 → tabla de 256 valores 0–1
+  function curveTable(points) {
+    const t = new Float32Array(256);
+    if (!points) { for (let i = 0; i < 256; i++) t[i] = i / 255; return t; }
+    const p = points.slice().sort((a, b) => a[0] - b[0]);
+    const n = p.length, xs = p.map((q) => q[0]), ys = p.map((q) => q[1]);
+    const d = [], m = new Array(n);
+    for (let i = 0; i < n - 1; i++) d.push((ys[i + 1] - ys[i]) / (xs[i + 1] - xs[i] || 1));
+    m[0] = d[0]; m[n - 1] = d[n - 2];
+    for (let i = 1; i < n - 1; i++) m[i] = d[i - 1] * d[i] <= 0 ? 0 : (d[i - 1] + d[i]) / 2;
+    for (let i = 0; i < n - 1; i++) {
+      if (d[i] === 0) { m[i] = m[i + 1] = 0; continue; }
+      const a = m[i] / d[i], b = m[i + 1] / d[i], s = a * a + b * b;
+      if (s > 9) { const k = 3 / Math.sqrt(s); m[i] = k * a * d[i]; m[i + 1] = k * b * d[i]; }
+    }
+    for (let x = 0; x < 256; x++) {
+      let i = 0; while (i < n - 2 && x > xs[i + 1]) i++;
+      if (x <= xs[0]) { t[x] = ys[0] / 255; continue; }
+      if (x >= xs[n - 1]) { t[x] = ys[n - 1] / 255; continue; }
+      const h = xs[i + 1] - xs[i], u = (x - xs[i]) / h;
+      const h00 = 2 * u ** 3 - 3 * u ** 2 + 1, h10 = u ** 3 - 2 * u ** 2 + u, h01 = -2 * u ** 3 + 3 * u ** 2, h11 = u ** 3 - u ** 2;
+      t[x] = clamp01((h00 * ys[i] + h10 * h * m[i] + h01 * ys[i + 1] + h11 * h * m[i + 1]) / 255);
+    }
+    return t;
+  }
+  const lookup = (t, v) => { const f = clamp01(v) * 255, i = f | 0; return i >= 255 ? t[255] : t[i] + (t[i + 1] - t[i]) * (f - i); };
+
+  // Desenfoque de caja separable (3 pasadas ≈ gaussiano)
+  function boxBlur(src, w, h, r) {
+    r = Math.max(1, Math.round(r));
+    let a = src.slice(), b = new Float32Array(src.length);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < h; y++) {           // horizontal a → b
+        const row = y * w; let acc = 0;
+        for (let x = -r; x <= r; x++) acc += a[row + Math.min(w - 1, Math.max(0, x))];
+        for (let x = 0; x < w; x++) {
+          b[row + x] = acc / (2 * r + 1);
+          acc += a[row + Math.min(w - 1, x + r + 1)] - a[row + Math.max(0, x - r)];
+        }
+      }
+      for (let x = 0; x < w; x++) {           // vertical b → a
+        let acc = 0;
+        for (let y = -r; y <= r; y++) acc += b[Math.min(h - 1, Math.max(0, y)) * w + x];
+        for (let y = 0; y < h; y++) {
+          a[y * w + x] = acc / (2 * r + 1);
+          acc += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x];
+        }
+      }
+    }
+    return a;
+  }
+  // Desenfoque grande: reduce, desenfoca y devuelve una función de muestreo bilineal
+  function bigBlur(src, w, h, r) {
+    const f = Math.max(1, Math.floor(r / 3));
+    const sw = Math.ceil(w / f), sh = Math.ceil(h / f), small = new Float32Array(sw * sh), cnt = new Float32Array(sw * sh);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const k = ((y / f) | 0) * sw + ((x / f) | 0); small[k] += src[y * w + x]; cnt[k]++; }
+    for (let i = 0; i < small.length; i++) small[i] /= cnt[i] || 1;
+    const bl = boxBlur(small, sw, sh, r / f / 1.7);
+    return (x, y) => {
+      const fx = Math.min(sw - 1, Math.max(0, x / f - 0.5)), fy = Math.min(sh - 1, Math.max(0, y / f - 0.5));
+      const x0 = fx | 0, y0 = fy | 0, x1 = Math.min(sw - 1, x0 + 1), y1 = Math.min(sh - 1, y0 + 1), dx = fx - x0, dy = fy - y0;
+      return (bl[y0 * sw + x0] * (1 - dx) + bl[y0 * sw + x1] * dx) * (1 - dy) + (bl[y1 * sw + x0] * (1 - dx) + bl[y1 * sw + x1] * dx) * dy;
+    };
+  }
+  // Color puro (saturación 100%) para un tono 0–360, centrado en 0
+  function hueOffset(h) {
+    const k = (n) => (n + h / 30) % 12;
+    const f = (n) => 0.5 - 0.5 * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+    return [f(0) - 0.5, f(8) - 0.5, f(4) - 0.5];
+  }
+
+  // ======================= PROCESADO =======================
+  function process(imageData, lr, intensity = 1) {
+    const g = (k, d = 0) => (lr[k] === undefined ? d : lr[k]);
+    const { width: w, height: h, data } = imageData, N = w * h, long = Math.max(w, h);
+    const orig = intensity < 1 ? data.slice() : null;
+
+    // --- Parámetros ---
+    const temp = g("Temperature") ? (g("Temperature") - 5000) / 5000 : 0;   // relativo a luz de día
+    const tint = g("Tint") / 100;
+    const wbR = 1 + 0.08 * temp + 0.015 * tint, wbG = 1 - 0.03 * tint, wbB = 1 - 0.08 * temp + 0.015 * tint;
+    const expo = Math.pow(2, g("Exposure2012") / 2.2);
+    const con = g("Contrast2012") / 100, hi = g("Highlights2012") / 100, sh = g("Shadows2012") / 100;
+    const wh = g("Whites2012") / 100, bl = g("Blacks2012") / 100, dh = g("Dehaze") / 100;
+    const sat = 1 + g("Saturation") / 100 + 0.2 * dh, vib = g("Vibrance") / 100;
+    const tex = g("Texture") / 100, cla = g("Clarity2012") / 100, shp = g("Sharpness") / 150;
+
+    // Tabla tonal por luminancia (contraste, luces, sombras, blancos, negros, neblina)
+    const bump = (x, c, s) => Math.exp(-(((x - c) / s) ** 2));
+    const tone = new Float32Array(1024);
+    for (let i = 0; i < 1024; i++) {
+      let x = i / 1023;
+      if (dh) x = clamp01((x - 0.06 * dh) / (1 - 0.06 * dh));
+      const c = con + 0.25 * dh, s3 = x * x * (3 - 2 * x);
+      x += c * 0.45 * (s3 - x);
+      x += 0.15 * hi * bump(x, 0.78, 0.18) + 0.12 * sh * bump(x, 0.2, 0.15);
+      x += 0.12 * wh * bump(x, 0.95, 0.12) + 0.12 * bl * bump(x, 0.04, 0.09);
+      tone[i] = clamp01(x);
+    }
+    const toneAt = (l) => { const f = clamp01(l) * 1023, i = f | 0; return i >= 1023 ? tone[1023] : tone[i] + (tone[i + 1] - tone[i]) * (f - i); };
+    const cM = curveTable(lr.ToneCurve), cR = curveTable(lr.ToneCurveRed), cG = curveTable(lr.ToneCurveGreen), cB = curveTable(lr.ToneCurveBlue);
+
+    // --- Pasada 1: global → R,G,B en flotante + luminancia ---
+    const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N), L = new Float32Array(N);
+    for (let p = 0, i = 0; p < N; p++, i += 4) {
+      let r = data[i] / 255 * expo * wbR, gg = data[i + 1] / 255 * expo * wbG, b = data[i + 2] / 255 * expo * wbB;
+      const l0 = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+      if (l0 > 1e-4) { const k = toneAt(l0) / l0; r *= k; gg *= k; b *= k; } else { r = gg = b = toneAt(0); }
+      // si un canal se sale de rango, comprime suavemente hacia la luminancia
+      const mx = Math.max(r, gg, b);
+      if (mx > 1) { const l = 0.2126 * r + 0.7152 * gg + 0.0722 * b, k = (1 - Math.min(l, 1)) / (mx - Math.min(l, 1) || 1); r = l + (r - l) * k; gg = l + (gg - l) * k; b = l + (b - l) * k; }
+      r = lookup(cR, lookup(cM, r)); gg = lookup(cG, lookup(cM, gg)); b = lookup(cB, lookup(cM, b));
+      R[p] = r; G[p] = gg; B[p] = b; L[p] = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+    }
+
+    // --- Contraste local: textura, claridad, nitidez ---
+    let fine = null, coarse = null;
+    if (tex || shp) fine = boxBlur(L, w, h, Math.max(1, long * 0.0018));
+    if (cla || dh) coarse = bigBlur(L, w, h, long * 0.025);
+
+    // --- Resplandor (Glow) ---
+    let glow = null;
+    const glowAmt = g("Glow") / 100;
+    if (glowAmt) {
+      const thr = 1 - 0.5 * (g("GlowRange", 50) / 100) - 0.15;
+      const mask = new Float32Array(N);
+      for (let p = 0; p < N; p++) mask[p] = smooth(thr, 1, L[p]);
+      glow = bigBlur(mask, w, h, long * (0.01 + 0.04 * g("GlowSpread", 50) / 100));
+    }
+    const gw = g("GlowWarmth") / 100, glowCol = [1 + 0.25 * gw, 1, 1 - 0.25 * gw];
+
+    // --- Color: HSL por bandas y gradación ---
+    const hslH = lr.HSLHue, hslS = lr.HSLSaturation, hslL = lr.HSLLuminance;
+    const centers = [0, 30, 60, 120, 180, 240, 285, 320, 360];
+    const sTone = hueOffset(g("SplitToningShadowHue")), sAmt = g("SplitToningShadowSaturation") / 100 * 0.12;
+    const hTone = hueOffset(g("SplitToningHighlightHue")), hAmt = g("SplitToningHighlightSaturation") / 100 * 0.1;
+    const mTone = hueOffset(g("ColorGradeMidtoneHue")), mAmt = g("ColorGradeMidtoneSat") / 100 * 0.08;
+    const gTone = hueOffset(g("ColorGradeGlobalHue")), gAmt = g("ColorGradeGlobalSat") / 100 * 0.08;
+    const bal = g("SplitToningBalance") / 100, blend = 0.5 + g("ColorGradeBlending", 50) / 100;
+
+    // --- Viñeta y grano ---
+    const vAmt = g("PostCropVignetteAmount") / 100, vMid = g("PostCropVignetteMidpoint", 50) / 100, vFea = g("PostCropVignetteFeather", 50) / 100;
+    const grain = g("GrainAmount") / 100 * 0.11;
+    let seed = 2463534242;
+    const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+
+    for (let y = 0, p = 0; y < h; y++) {
+      for (let x = 0; x < w; x++, p++) {
+        let r = R[p], gg = G[p], b = B[p];
+        const l = L[p];
+        // contraste local
+        let dl = 0;
+        if (fine) dl += (tex * 0.55 + shp * 0.35) * (l - fine[p]);
+        if (coarse) { const m = 1 - ((2 * l - 1) ** 2), c = coarse(x, y); dl += (cla * 0.3 + dh * 0.2) * m * (l - c); }
+        if (dl) { r += dl; gg += dl; b += dl; }
+
+        // HSL por color + saturación + vibración
+        const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn;
+        if (d > 1e-4 && (hslH || hslS || hslL || sat !== 1 || vib)) {
+          let hue = mx === r ? ((gg - b) / d) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4;
+          hue = (hue * 60 + 360) % 360;
+          const lum = (mx + mn) / 2; let s = d / (1 - Math.abs(2 * lum - 1) || 1), ll = lum;
+          let hs = 0, ss = 0, ls = 0;
+          if (hslH || hslS || hslL) {
+            let k = 0; while (k < 7 && hue >= centers[k + 1]) k++;
+            const t = (hue - centers[k]) / (centers[k + 1] - centers[k]), a = k, c = (k + 1) % 8;
+            const mixv = (arr) => (arr ? arr[a] * (1 - t) + arr[c] * t : 0);
+            hs = mixv(hslH); ss = mixv(hslS); ls = mixv(hslL);
+          }
+          const hue2 = (hue + hs * 0.3 + 360) % 360;
+          s = s * sat * (1 + ss / 100) * (1 + vib * (1 - s) * 0.8);
+          ll = ll + (ls / 100) * 0.4 * Math.min(1, s) * (1 - Math.abs(2 * ll - 1) * 0.5);
+          s = clamp01(s); ll = clamp01(ll);
+          const C = (1 - Math.abs(2 * ll - 1)) * s, X = C * (1 - Math.abs(((hue2 / 60) % 2) - 1)), m0 = ll - C / 2;
+          const seg = (hue2 / 60) | 0;
+          [r, gg, b] = [[C, X, 0], [X, C, 0], [0, C, X], [0, X, C], [X, 0, C], [C, 0, X]][seg % 6].map((v) => v + m0);
+        } else if (sat !== 1) { /* gris: nada */ }
+
+        // gradación de color (sombras, medios, luces, global)
+        const lw = clamp01(0.2126 * r + 0.7152 * gg + 0.0722 * b);
+        const wS = Math.pow(1 - smooth(0, 0.5 + 0.25 * bal, lw), blend), wH = Math.pow(smooth(0.5 + 0.25 * bal, 1, lw), blend) * 1.0;
+        const wM = 4 * lw * (1 - lw);
+        for (let c = 0; c < 3; c++) {
+          const o = sTone[c] * sAmt * wS + hTone[c] * hAmt * wH + mTone[c] * mAmt * wM + gTone[c] * gAmt;
+          if (c === 0) r += o; else if (c === 1) gg += o; else b += o;
+        }
+
+        // resplandor (pantalla)
+        if (glow) {
+          const gv = glow(x, y) * glowAmt * 0.6;
+          r = 1 - (1 - r) * (1 - gv * glowCol[0]); gg = 1 - (1 - gg) * (1 - gv * glowCol[1]); b = 1 - (1 - b) * (1 - gv * glowCol[2]);
+        }
+        // viñeta (elíptica, ajustada al encuadre)
+        if (vAmt) {
+          const nx = (x - w / 2) / (w / 2), ny = (y - h / 2) / (h / 2), dist = Math.sqrt((nx * nx + ny * ny) / 2);
+          const start = 0.15 + 0.6 * vMid, v = smooth(start, start + 0.15 + 0.6 * vFea, dist);
+          if (vAmt < 0) { const k = 1 + vAmt * v * 0.85; r *= k; gg *= k; b *= k; }
+          else { const k = vAmt * v * 0.85; r += (1 - r) * k; gg += (1 - gg) * k; b += (1 - b) * k; }
+        }
+        // grano
+        if (grain) { const n = (rnd() + rnd() - 1) * grain * (0.4 + 2.4 * lw * (1 - lw)); r += n; gg += n; b += n; }
+
+        const i = p * 4;
+        if (orig) {
+          data[i] = (orig[i] + (clamp01(r) * 255 - orig[i]) * intensity);
+          data[i + 1] = (orig[i + 1] + (clamp01(gg) * 255 - orig[i + 1]) * intensity);
+          data[i + 2] = (orig[i + 2] + (clamp01(b) * 255 - orig[i + 2]) * intensity);
+        } else { data[i] = clamp01(r) * 255; data[i + 1] = clamp01(gg) * 255; data[i + 2] = clamp01(b) * 255; }
+      }
+    }
+    return imageData;
+  }
+
+  const api = { parseXMP, process, curveTable };
+  if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Lightroom = api;
+})(typeof window !== "undefined" ? window : globalThis);
