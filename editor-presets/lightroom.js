@@ -133,7 +133,7 @@
     const tint = g("Tint") / 100;
     const wbR = 1 + 0.08 * temp + 0.015 * tint, wbG = 1 - 0.03 * tint, wbB = 1 - 0.08 * temp + 0.015 * tint;
     const expo = Math.pow(2, g("Exposure2012") / 2.2);
-    const con = g("Contrast2012") / 100, hi = g("Highlights2012") / 100, sh = g("Shadows2012") / 100;
+    const con = g("Contrast2012") / 100, hi = g("Highlights2012") / 100, hiS = g("HighlightsStrong") / 100, sh = g("Shadows2012") / 100;
     const wh = g("Whites2012") / 100, bl = g("Blacks2012") / 100, dh = g("Dehaze") / 100;
     const sat = 1 + g("Saturation") / 100 + 0.2 * dh, vib = g("Vibrance") / 100;
     const tex = g("Texture") / 100, cla = g("Clarity2012") / 100, shp = g("Sharpness") / 150;
@@ -148,6 +148,8 @@
       x += c * 0.45 * (s3 - x);
       x += 0.15 * hi * bump(x, 0.78, 0.18) + 0.12 * sh * bump(x, 0.2, 0.15);
       x += 0.12 * wh * bump(x, 0.95, 0.12) + 0.12 * bl * bump(x, 0.04, 0.09);
+      if (hiS < 0) { const t = clamp01((x - 0.35) / 0.65); x -= -hiS * 0.3 * t * t * (3 - 2 * t) * (0.4 + 0.6 * x); }   // "Luces" del editor: recupera fuerte
+      else if (hiS > 0) x += hiS * 0.22 * bump(x, 0.75, 0.22);
       tone[i] = clamp01(x);
     }
     const toneAt = (l) => { const f = clamp01(l) * 1023, i = f | 0; return i >= 1023 ? tone[1023] : tone[i] + (tone[i + 1] - tone[i]) * (f - i); };

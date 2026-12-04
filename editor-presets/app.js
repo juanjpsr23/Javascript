@@ -397,7 +397,7 @@
     const cv = state.curve && window.Curves ? Curves.toLR(state.curve) : null;
     if (!Object.values(a).some((x) => x) && !cv) return null;
     return { ...(cv || {}),
-      Exposure2012: v("exposure"), Contrast2012: v("contrast"), Highlights2012: v("highlights"),
+      Exposure2012: v("exposure"), Contrast2012: v("contrast"), HighlightsStrong: v("highlights"),
       Shadows2012: v("shadows"), Whites2012: v("whites"), Blacks2012: v("blacks"),
       Temperature: v("temp") ? 5000 + v("temp") * 40 : undefined, Tint: v("tint"),
       Vibrance: v("bw") ? 0 : v("vibrance"), Saturation: v("bw") ? Math.min(v("saturation"), -v("bw")) : v("saturation"), Texture: v("texture"),
