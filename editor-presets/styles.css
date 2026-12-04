@@ -67,3 +67,11 @@ main { max-width:1300px; margin:0 auto; padding:1rem; }
 .is-admin .panel { position:static; }
 .is-admin .presets { max-height:34vh; }
 .is-admin .stage-wrap { position:sticky; top:1rem; }
+.admin-msg { min-height:1.1em; margin:0; font-size:.82rem; color:var(--muted); }
+.admin-msg[data-kind="ok"] { color:#7fd49a; } .admin-msg[data-kind="err"] { color:#ff8a7a; }
+.admin-token { display:flex; flex-direction:column; gap:.4rem; padding:.7rem; border:1px solid var(--accent); border-radius:10px; }
+.admin-token label { font-size:.85rem; }
+.admin-token input { width:100%; margin-top:.3rem; font:inherit; font-size:16px; background:#0f0f10; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:.5rem .6rem; }
+.admin-token small { color:var(--muted); font-size:.75rem; }
+.admin-more summary { cursor:pointer; font-size:.85rem; color:var(--muted); padding:.3rem 0; }
+.admin-more .btn { width:100%; margin-top:.4rem; }
