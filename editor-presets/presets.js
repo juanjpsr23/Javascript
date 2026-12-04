@@ -153,7 +153,6 @@ window.PRESETS = [
   {
     "id": "preset-05",
     "name": "AZUL NOCHE",
-    "glow": 60,
     "lr": {
       "Temperature": 3500, "Tint": -10,
       "Exposure2012": 0.1, "Contrast2012": 28,
