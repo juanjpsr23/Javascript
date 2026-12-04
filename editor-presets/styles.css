@@ -32,10 +32,9 @@ button { font:inherit; color:inherit; }
 .dropzone.over { background:radial-gradient(120% 90% at 50% 100%, rgba(198,255,61,.3), transparent 65%), var(--bg); }
 .dropzone.busy { pointer-events:none; }
 .dz-inner { max-width:360px; }
-.logo { display:block; width:min(78vw, 300px); height:auto; margin:0 auto 1.2rem; mix-blend-mode:screen; border-radius:12px;
-  -webkit-mask-image:radial-gradient(ellipse 70% 70% at 50% 50%, #000 55%, transparent 100%); mask-image:radial-gradient(ellipse 70% 70% at 50% 50%, #000 55%, transparent 100%); }
+.logo { display:block; width:min(70vw, 280px); height:auto; margin:0 auto 1.4rem; }
 .dropzone h1 { font-size:38px; line-height:1.05; margin:0 0 .35rem; letter-spacing:-.01em; }
-.dz-tag { color:var(--accent); font-weight:600; margin:0 0 .5rem; }
+.dz-tag { color:var(--accent); font-weight:800; font-size:clamp(30px, 9vw, 40px); line-height:1.05; letter-spacing:-.02em; margin:0 0 .7rem; }
 .dz-sub { color:var(--muted); margin:0 0 1.6rem; }
 .dz-msg { min-height:1.3em; color:var(--accent); margin:1rem 0 0; }
 .admin-hint { color:var(--accent); font-size:.85rem; }
