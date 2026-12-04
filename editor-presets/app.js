@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const PREVIEW_MAX = 1400, THUMB = 220, EXPORT_MAX = 8000;
 
-  const state = { glow: { on: false, amount: 80 }, radial: { on: false, mode: "echo", amount: 60, size: 40 }, img: null, preset: null, intensity: 1, lutCache: new Map(), previewBase: null };
+  const state = { adj: {}, crop: null, glow: { on: false, amount: 80 }, radial: { on: false, mode: "echo", amount: 60, size: 40 }, img: null, preset: null, intensity: 1, lutCache: new Map(), previewBase: null };
 
   // ---------- Carga de LUT .cube ----------
   async function loadLUT(url) {
@@ -111,11 +111,13 @@
   }
 
   // ---------- Utilidades de canvas ----------
-  function drawScaled(img, maxSide, canvas = document.createElement("canvas")) {
-    const s = Math.min(1, maxSide / Math.max(W(img), H(img)));
-    canvas.width = Math.round(W(img) * s);
-    canvas.height = Math.round(H(img) * s);
-    canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+  function drawScaled(img, maxSide, canvas = document.createElement("canvas"), crop = null) {
+    const c = crop || { x: 0, y: 0, w: 1, h: 1 };
+    const sx = c.x * W(img), sy = c.y * H(img), sw = c.w * W(img), sh = c.h * H(img);
+    const s = Math.min(1, maxSide / Math.max(sw, sh));
+    canvas.width = Math.max(1, Math.round(sw * s));
+    canvas.height = Math.max(1, Math.round(sh * s));
+    canvas.getContext("2d").drawImage(img, sx, sy, sw, sh, 0, 0, canvas.width, canvas.height);
     return canvas;
   }
   function drawSquare(img, size, canvas) {
@@ -128,6 +130,7 @@
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
     await applyPreset(id, preset, intensity);
+    if (withFx && window.Lightroom) { const lr = adjToLR(); if (lr) Lightroom.process(id, lr, 1); }
     if (withFx && state.glow.on && window.Lightroom) Lightroom.glowLights(id, { amount: state.glow.amount });
     const rb = state.radial;
     if (withFx && rb.on && window.Lightroom) {
@@ -180,6 +183,7 @@
 
   async function startEditor() {
     dz.hidden = true; $("editor").hidden = false;
+    state.crop = null; closeCrop();
     const orig = drawScaled(state.img, PREVIEW_MAX, $("originalCanvas"));
     state.previewBase = orig;
     state.preset = state.preset || window.PRESETS[0];
@@ -226,6 +230,116 @@
     clearTimeout(intensityTimer); intensityTimer = setTimeout(updatePreview, 120);
   };
 
+  // ---- Ajustes básicos (encima del preset) ----
+  const ADJ = [
+    ["Luz", [["exposure", "Exposición", -2, 2, 0.05], ["contrast", "Contraste", -100, 100, 1],
+      ["highlights", "Iluminaciones", -100, 100, 1], ["shadows", "Sombras", -100, 100, 1],
+      ["whites", "Blancos", -100, 100, 1], ["blacks", "Negros", -100, 100, 1]]],
+    ["Color", [["temp", "Temperatura", -100, 100, 1], ["tint", "Matiz", -100, 100, 1],
+      ["vibrance", "Intensidad", -100, 100, 1], ["saturation", "Saturación", -100, 100, 1]]],
+    ["Efectos", [["texture", "Textura", -100, 100, 1], ["clarity", "Claridad", -100, 100, 1],
+      ["grain", "Grano", 0, 100, 1], ["vignette", "Viñeta", -100, 100, 1]]],
+  ];
+  function adjToLR() {
+    const a = state.adj, v = (k) => a[k] || 0;
+    if (!Object.values(a).some((x) => x)) return null;
+    return {
+      Exposure2012: v("exposure"), Contrast2012: v("contrast"), Highlights2012: v("highlights"),
+      Shadows2012: v("shadows"), Whites2012: v("whites"), Blacks2012: v("blacks"),
+      Temperature: v("temp") ? 5000 + v("temp") * 40 : undefined, Tint: v("tint"),
+      Vibrance: v("vibrance"), Saturation: v("saturation"), Texture: v("texture"),
+      Clarity2012: v("clarity"), GrainAmount: v("grain"), PostCropVignetteAmount: v("vignette"),
+    };
+  }
+  const adjInputs = {};
+  (function buildAdj() {
+    const box = $("adjGroups"); let t;
+    const fmt = (x, step) => (x > 0 ? "+" : "") + (step < 1 ? x.toFixed(2) : Math.round(x));
+    ADJ.forEach(([title, items]) => {
+      const h = document.createElement("h3"); h.textContent = title; box.appendChild(h);
+      items.forEach(([key, label, min, max, step]) => {
+        const row = document.createElement("label"); row.className = "field small";
+        row.innerHTML = `<span>${label} <output>0</output></span><input type="range" min="${min}" max="${max}" step="${step}" value="0" />`;
+        const input = row.querySelector("input"), out = row.querySelector("output");
+        const set = (x) => { state.adj[key] = x; input.value = x; out.textContent = x ? fmt(x, step) : "0"; };
+        input.oninput = () => { set(+input.value); clearTimeout(t); t = setTimeout(updatePreview, 150); };
+        input.ondblclick = () => { set(0); updatePreview(); };
+        adjInputs[key] = set;
+        box.appendChild(row);
+      });
+    });
+  })();
+  $("adjReset").onclick = (e) => {
+    e.preventDefault(); e.stopPropagation();
+    Object.values(adjInputs).forEach((set) => set(0)); updatePreview();
+  };
+
+  // ---- Recorte ----
+  let cropRatio = null, box = null;          // box en fracciones 0–1 de la imagen completa
+  const cropUI = $("cropUI"), cropBox = $("cropBox"), cropCanvas = $("cropCanvas");
+  function closeCrop() { cropUI.hidden = true; $("stage").hidden = false; $("compare").hidden = false; $("cropBtn").hidden = false; }
+  $("cropBtn").onclick = () => {
+    drawScaled(state.img, 1200, cropCanvas);
+    box = state.crop ? { ...state.crop } : { x: 0, y: 0, w: 1, h: 1 };
+    cropUI.hidden = false; $("stage").hidden = true; $("compare").hidden = true; $("cropBtn").hidden = true;
+    drawBox();
+  };
+  function drawBox() {
+    Object.assign(cropBox.style, { left: box.x * 100 + "%", top: box.y * 100 + "%", width: box.w * 100 + "%", height: box.h * 100 + "%" });
+  }
+  // proporción en píxeles reales (ancho/alto) → en fracciones de la imagen
+  const fracRatio = (r) => r * H(state.img) / W(state.img);
+  function fitRatio(r) {
+    const fr = fracRatio(r);
+    let w = box.w, h = w / fr;
+    if (h > 1) { h = 1; w = h * fr; }
+    if (w > 1) { w = 1; h = w / fr; }
+    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
+    box = { w, h, x: Math.min(1 - w, Math.max(0, cx - w / 2)), y: Math.min(1 - h, Math.max(0, cy - h / 2)) };
+  }
+  $("cropRatios").querySelectorAll(".seg-btn").forEach((b) => b.onclick = () => {
+    $("cropRatios").querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+    const r = b.dataset.r;
+    cropRatio = r === "free" ? null : r === "orig" ? W(state.img) / H(state.img) : +r;
+    if (cropRatio) { box = { x: 0, y: 0, w: 1, h: 1 }; fitRatio(cropRatio); }
+    drawBox();
+  });
+  let drag = null;
+  cropBox.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); cropBox.setPointerCapture(e.pointerId);
+    drag = { h: e.target.dataset.h || "move", sx: e.clientX, sy: e.clientY, start: { ...box } };
+  });
+  cropBox.addEventListener("pointermove", (e) => {
+    if (!drag) return;
+    const rect = $("cropStage").getBoundingClientRect();
+    const dx = (e.clientX - drag.sx) / rect.width, dy = (e.clientY - drag.sy) / rect.height, s = drag.start, MIN = 0.05;
+    if (drag.h === "move") {
+      box.x = Math.min(1 - s.w, Math.max(0, s.x + dx)); box.y = Math.min(1 - s.h, Math.max(0, s.y + dy));
+    } else {
+      let x0 = s.x, y0 = s.y, x1 = s.x + s.w, y1 = s.y + s.h;
+      if (drag.h.includes("w")) x0 = Math.min(x1 - MIN, Math.max(0, x0 + dx)); else x1 = Math.max(x0 + MIN, Math.min(1, x1 + dx));
+      if (drag.h.includes("n")) y0 = Math.min(y1 - MIN, Math.max(0, y0 + dy)); else y1 = Math.max(y0 + MIN, Math.min(1, y1 + dy));
+      if (cropRatio) {                       // mantiene la proporción a partir del ancho
+        const fr = fracRatio(cropRatio); let w = x1 - x0, h = w / fr;
+        if (drag.h.includes("n")) { y0 = y1 - h; if (y0 < 0) { y0 = 0; h = y1; w = h * fr; } }
+        else { y1 = y0 + h; if (y1 > 1) { y1 = 1; h = 1 - y0; w = h * fr; } }
+        if (drag.h.includes("w")) x0 = x1 - w; else x1 = x0 + w;
+      }
+      box = { x: x0, y: y0, w: x1 - x0, h: y1 - y0 };
+    }
+    drawBox();
+  });
+  cropBox.addEventListener("pointerup", () => (drag = null));
+  cropBox.addEventListener("pointercancel", () => (drag = null));
+  async function setCrop(c) {
+    state.crop = c; closeCrop();
+    state.previewBase = drawScaled(state.img, PREVIEW_MAX, $("originalCanvas"), c);
+    await updatePreview();
+  }
+  $("cropApply").onclick = () => setCrop(box.w > 0.999 && box.h > 0.999 ? null : { ...box });
+  $("cropCancel").onclick = closeCrop;
+  $("cropReset").onclick = () => setCrop(null);
+
   // ---- Resplandor de luces ----
   let glTimer;
   $("glOn").onchange = (e) => { state.glow.on = e.target.checked; $("glBody").hidden = !e.target.checked; updatePreview(); };
@@ -238,8 +352,8 @@
   let rbTimer;
   const rbChanged = () => { clearTimeout(rbTimer); rbTimer = setTimeout(updatePreview, 150); };
   $("rbOn").onchange = (e) => { state.radial.on = e.target.checked; $("rbBody").hidden = !e.target.checked; updatePreview(); };
-  document.querySelectorAll(".seg-btn").forEach((b) => b.onclick = () => {
-    document.querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+  document.querySelectorAll("#rbBody .seg-btn").forEach((b) => b.onclick = () => {
+    document.querySelectorAll("#rbBody .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
     state.radial.mode = b.dataset.mode; updatePreview();
   });
   $("rbAmt").oninput = (e) => { state.radial.amount = +e.target.value; $("rbAmtOut").textContent = e.target.value; rbChanged(); };
@@ -257,7 +371,7 @@
     setStatus("Procesando a resolución completa…");
     await nextFrame();
     try {
-      const full = drawScaled(state.img, EXPORT_MAX);
+      const full = drawScaled(state.img, EXPORT_MAX, undefined, state.crop);
       await renderInto(full, state.preset, state.intensity, true);
       full.toBlob((blob) => {
         const a = document.createElement("a");

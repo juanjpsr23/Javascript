@@ -34,6 +34,32 @@
           <span class="tag tag-l">Antes</span><span class="tag tag-r">Después</span>
         </div>
         <input type="range" id="compare" min="0" max="100" value="0" aria-label="Comparar antes y después" />
+
+        <!-- Recorte -->
+        <div class="crop-tools">
+          <button type="button" class="btn" id="cropBtn">✂ Recortar</button>
+        </div>
+        <div class="crop-ui" id="cropUI" hidden>
+          <div class="crop-stage" id="cropStage">
+            <canvas id="cropCanvas"></canvas>
+            <div class="crop-box" id="cropBox">
+              <i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i>
+            </div>
+          </div>
+          <div class="seg crop-ratios" id="cropRatios">
+            <button type="button" class="seg-btn active" data-r="free">Libre</button>
+            <button type="button" class="seg-btn" data-r="orig">Original</button>
+            <button type="button" class="seg-btn" data-r="1">1:1</button>
+            <button type="button" class="seg-btn" data-r="0.8">4:5</button>
+            <button type="button" class="seg-btn" data-r="0.5625">9:16</button>
+            <button type="button" class="seg-btn" data-r="1.7778">16:9</button>
+          </div>
+          <div class="crop-actions">
+            <button type="button" class="btn ghost" id="cropReset">Quitar recorte</button>
+            <button type="button" class="btn ghost" id="cropCancel">Cancelar</button>
+            <button type="button" class="btn primary" id="cropApply">Aplicar</button>
+          </div>
+        </div>
       </div>
 
       <aside class="panel">
@@ -44,6 +70,11 @@
           <span>Intensidad <output id="intensityOut">100%</output></span>
           <input type="range" id="intensity" min="0" max="100" value="100" />
         </label>
+
+        <details class="adj" id="adj">
+          <summary>Ajustes <button type="button" class="adj-reset" id="adjReset">Restablecer</button></summary>
+          <div id="adjGroups"></div>
+        </details>
 
         <div class="fx">
           <label class="fx-toggle">
