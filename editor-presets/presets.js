@@ -130,5 +130,24 @@ window.PRESETS = [
       "PostCropVignetteAmount": -20, "PostCropVignetteMidpoint": 45, "PostCropVignetteFeather": 60,
       "WhiteBalance": "Custom"
     }
+  },
+  {
+    "id": "preset-04",
+    "name": "FILM NOCHE",
+    "lr": {
+      "Temperature": 4900, "Tint": 4,
+      "Exposure2012": 0.05, "Contrast2012": 30,
+      "Highlights2012": -30, "Shadows2012": -15,
+      "Whites2012": 15, "Blacks2012": -10,
+      "Texture": -10, "Clarity2012": -8, "Dehaze": 10,
+      "Vibrance": 15, "Saturation": -5,
+      "ToneCurve": [[0, 14], [50, 34], [128, 128], [200, 214], [255, 246]],
+      "SplitToningShadowHue": 215, "SplitToningShadowSaturation": 25,
+      "SplitToningHighlightHue": 40, "SplitToningHighlightSaturation": 15,
+      "HSLSaturation": [10, 5, -15, -10, 0, 10, 0, 0],
+      "GrainAmount": 55, "GrainSize": 40,
+      "PostCropVignetteAmount": -25, "PostCropVignetteMidpoint": 40, "PostCropVignetteFeather": 70,
+      "WhiteBalance": "Custom"
+    }
   }
 ];

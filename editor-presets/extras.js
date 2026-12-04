@@ -65,6 +65,7 @@
   // =================== EFECTOS EXTRA ===================
   const FX = {
     stars: { label: "Estrellas", amount: 60 },
+    fisheye: { label: "Ojo de pez", amount: 70 },
     halation: { label: "Halación", amount: 60 },
     split: { label: "Dispersión RGB", amount: 40 },
     leak: { label: "Fuga de luz", amount: 50 },
@@ -146,6 +147,36 @@
     const o = g.getImageData(0, 0, w, h).data;
     for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - o[i + j] / 255);
   }
+
+  // ---- Ojo de pez circular: la foto dentro de un círculo deformado, fuera negro con grano ----
+  function fisheyeFx(id, k) {
+    const { width: w, height: h, data: d } = id, src = d.slice();
+    const R = Math.min(w * 0.5, h * 0.5) * 1.02 + Math.max(0, h - w) * 0, cx = w / 2, cy = h * 0.5 + Math.max(0, h - w) * 0.04;
+    const Rr = Math.min(w * 0.53, h * 0.47);
+    const K = 0.6 + 0.9 * k, tk = Math.tan(K);              // fuerza de la deformación
+    const span = Math.hypot(w, h) * (0.34 + 0.08 * (1 - k)); // cuánto de la foto entra en el círculo
+    let seed = 99; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) / Rr;
+      if (r > 1.012) {   // fuera del círculo: negro profundo con grano y un poco de color
+        const n = (rnd() - 0.5) * 14 + 8;
+        d[i] = n * 0.9; d[i + 1] = n * 0.85; d[i + 2] = n; continue;
+      }
+      const rs = Math.tan(Math.min(r, 1) * K) / tk * span, a = Math.atan2(dy, dx);
+      let sx = w / 2 + Math.cos(a) * rs, sy = h / 2 + Math.sin(a) * rs;
+      sx = Math.max(0, Math.min(w - 1.001, sx)); sy = Math.max(0, Math.min(h - 1.001, sy));
+      const x0 = sx | 0, y0 = sy | 0, fx = sx - x0, fy = sy - y0, j = (y0 * w + x0) * 4;
+      // viñeta interior del lente y borde brillante (reflejo del vidrio)
+      const vig = 1 - 0.55 * Math.pow(r, 3.2);
+      const rim = Math.exp(-Math.pow((r - 0.99) / 0.008, 2)) * 0.9 + Math.exp(-Math.pow((r - 0.95) / 0.035, 2)) * 0.25;
+      const edge = Math.min(1, Math.max(0, (1.012 - r) / 0.012));
+      for (let c = 0; c < 3; c++) {
+        const v = (src[j + c] * (1 - fx) + src[j + 4 + c] * fx) * (1 - fy) + (src[j + w * 4 + c] * (1 - fx) + src[j + w * 4 + 4 + c] * fx) * fy;
+        const lit = Math.min(255, v * vig * (1 + rim * 1.6) + rim * 22);
+        d[i + c] = lit * edge + 8 * (1 - edge);
+      }
+    }
+  }
   function apply(id, st) {
     const { width: w, height: h, data: d } = id, n = w * h;
     const on = (k) => st[k] && st[k].on, amt = (k) => st[k].amount / 100;
@@ -173,6 +204,7 @@
         for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - t * c[j] / 255);
       }
     }
+    if (on("fisheye")) fisheyeFx(id, amt("fisheye"));
     if (on("fade")) {
       const k = amt("fade");
       for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 * k * 0.13 + d[i + j] * (1 - k * 0.2);
@@ -181,7 +213,7 @@
   const chips = document.querySelector(".fx-chips");
   Object.entries(FX).forEach(([k, f]) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.id = "fx-" + k;
-    b.innerHTML = `<span>${{ stars: "✶", halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
+    b.innerHTML = `<span>${{ stars: "✶", fisheye: "◉", halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
     b.onclick = () => {
       const st = app().state; app().remember();
       st.fx2[k] = st.fx2[k] || { on: false, amount: f.amount };
