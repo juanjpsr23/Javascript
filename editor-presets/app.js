@@ -241,4 +241,8 @@
       }, "image/jpeg", 0.92);
     } catch (err) { setStatus("Error: " + err.message); btn.disabled = false; }
   };
+
+  // Acceso para el panel de ajustes privado (admin.js)
+  window.EditorApp = { state, updatePreview, rebuildPresets: () => state.img && buildPresetList() };
+  window.dispatchEvent(new Event("editor-ready"));
 })();

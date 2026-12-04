@@ -49,3 +49,21 @@ main { max-width:1300px; margin:0 auto; padding:1rem; }
 .status { min-height:1.2em; color:var(--muted); font-size:.85rem; margin:.8rem 0 0; }
 .dz-msg { min-height:1.2em; color:var(--accent); margin:.6rem 0 0; }
 .dropzone.busy { pointer-events:none; opacity:.85; }
+
+/* ---------- Panel de ajustes privado (#admin) ---------- */
+.admin { margin-top:1.4rem; padding-top:1.2rem; border-top:1px solid var(--line); }
+.admin-head { display:flex; justify-content:space-between; align-items:center; margin-bottom:.8rem; }
+.admin-badge { font-size:.75rem; background:#2b2416; color:var(--accent); padding:3px 8px; border-radius:6px; }
+.admin-name { display:block; font-size:.85rem; margin-bottom:.6rem; }
+.admin-name input { width:100%; margin-top:.3rem; font:inherit; font-size:16px; background:#0f0f10; color:var(--text); border:1px solid var(--line); border-radius:8px; padding:.5rem .6rem; }
+.admin details { border:1px solid var(--line); border-radius:10px; padding:.3rem .7rem; margin-bottom:.5rem; }
+.admin summary { cursor:pointer; padding:.4rem 0; font-size:.9rem; font-weight:600; }
+.admin-row { display:block; margin:.45rem 0 .7rem; }
+.admin-row span { display:flex; justify-content:space-between; font-size:.8rem; color:var(--muted); }
+.admin-row output { color:var(--text); font-variant-numeric:tabular-nums; }
+.admin-row input { width:100%; accent-color:var(--accent); }
+.admin-actions { display:flex; flex-direction:column; gap:.45rem; margin-top:.8rem; }
+.admin-note { font-size:.78rem; color:var(--muted); margin:.7rem 0 0; }
+.is-admin .panel { position:static; }
+.is-admin .presets { max-height:34vh; }
+.is-admin .stage-wrap { position:sticky; top:1rem; }
