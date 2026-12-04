@@ -9,7 +9,7 @@
  */
 (() => {
   "use strict";
-  if (location.hash !== "#admin") return;
+  const wantsAdmin = () => /^#admin$/i.test(location.hash);
   const KEY = "editor-presets-admin-v1";
   const TOKEN_KEY = "editor-presets-gh-token";
 
@@ -53,11 +53,12 @@
   const DEFAULTS = { Temperature: 5000 };
 
   const original = JSON.parse(JSON.stringify(window.PRESETS));
-  // Aplica cambios guardados en este navegador
-  try {
-    const saved = JSON.parse(localStorage.getItem(KEY) || "null");
-    if (Array.isArray(saved)) window.PRESETS.splice(0, window.PRESETS.length, ...saved);
-  } catch (_) {}
+  function loadSaved() {
+    try {
+      const saved = JSON.parse(localStorage.getItem(KEY) || "null");
+      if (Array.isArray(saved)) window.PRESETS.splice(0, window.PRESETS.length, ...saved);
+    } catch (_) {}
+  }
   const persist = () => { try { localStorage.setItem(KEY, JSON.stringify(window.PRESETS)); } catch (_) {} };
 
   // Convierte un preset sencillo (de ejemplo) al formato Lightroom para poder editarlo
@@ -77,8 +78,14 @@
     };
   }
 
+  let started = false;
   function init() {
+    if (started || !wantsAdmin()) return;
+    started = true;
+    const hint = document.querySelector(".admin-hint"); if (hint) hint.hidden = false;
+    loadSaved();
     const app = window.EditorApp;
+    app.rebuildPresets();
     const aside = document.querySelector(".panel");
     const box = document.createElement("section");
     box.className = "admin";
@@ -244,5 +251,7 @@
     if (!res.ok) await fail(res);
   }
 
+  // Se activa al cargar con #admin, o si escribes #admin con la página ya abierta
+  window.addEventListener("hashchange", () => window.EditorApp && init());
   if (window.EditorApp) init(); else window.addEventListener("editor-ready", init, { once: true });
 })();
