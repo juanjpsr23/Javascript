@@ -136,7 +136,7 @@
     const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
     await applyPreset(id, preset, intensity);
     if (withFx && window.Lightroom) { const lr = adjToLR(); if (lr) Lightroom.process(id, lr, 1); }
-    if (withFx && state.glow.on && window.Lightroom) Lightroom.glowLights(id, { amount: state.glow.amount, mode: state.glow.mode || "normal", warmth: state.glow.warmth ?? -25 });
+    if (withFx && state.glow.on && window.Lightroom) Lightroom.glowLights(id, { amount: state.glow.amount, mode: state.glow.mode || "normal", warmth: state.glow.tint ? (state.glow.warmth ?? -25) : -25 });
     const rb = state.radial;
     if (withFx && rb.on && window.Lightroom) {
       Lightroom.radialBlur(id, {
@@ -522,11 +522,13 @@
     const moreShown = !!(window.MoreFx && MoreFx.render(fxSel));
     $("fxEmpty").hidden = !$("glBody").hidden || !$("rbBody").hidden || moreShown;
     $("glAmt").value = state.glow.amount; $("glAmtOut").textContent = state.glow.amount; fill($("glAmt"));
+    $("glTint").classList.toggle("on", !!state.glow.tint); $("glTint").setAttribute("aria-pressed", !!state.glow.tint); $("glTmpBox").hidden = !state.glow.tint;
     $("glTmp").value = state.glow.warmth ?? -25; $("glTmpOut").textContent = $("glTmp").value; fill($("glTmp"));
     $("rbAmt").value = state.radial.amount; $("rbAmtOut").textContent = state.radial.amount; fill($("rbAmt"));
     $("rbSize").value = state.radial.size; $("rbSizeOut").textContent = state.radial.size; fill($("rbSize"));
     $("rbModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === state.radial.mode));
-    $("glTmp").oninput = (e) => { remember(); state.glow.warmth = +e.target.value; $("glTmpOut").textContent = e.target.value; fxChanged(); };
+    $("glTint").onclick = () => { remember(); state.glow.tint = !state.glow.tint; renderFx(); updatePreview(); };
+  $("glTmp").oninput = (e) => { remember(); state.glow.warmth = +e.target.value; $("glTmpOut").textContent = e.target.value; fxChanged(); };
   $("glModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === (state.glow.mode || "normal")));
   }
   // tocar un efecto: si está apagado lo enciende; si ya está elegido, lo apaga

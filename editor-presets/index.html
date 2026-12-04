@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=29" />
+  <link rel="stylesheet" href="styles.css?v=30" />
 </head>
 <body>
   <!-- ===== Inicio: galería y creadores ===== -->
@@ -137,8 +137,11 @@
             <div class="tabs center" id="glModes"><button type="button" class="tab" data-mode="normal">Suave</button><button type="button" class="tab" data-mode="barrido">Barrido</button><button type="button" class="tab" data-mode="interno">Hacia dentro</button></div>
             <div class="val"><span>Resplandor · cantidad</span><b id="glAmtOut">80</b></div>
             <input type="range" id="glAmt" min="1" max="100" value="80" />
-            <div class="val"><span>Color · azul ↔ cálido</span><b id="glTmpOut">-25</b></div>
-            <input type="range" id="glTmp" class="temp-bar" min="-100" max="100" value="-25" />
+            <div class="chips fx-chips"><button type="button" class="chip" id="glTint" aria-pressed="false"><span>🌡</span>Color del brillo</button></div>
+            <div id="glTmpBox" hidden>
+              <div class="val"><span>Color · azul ↔ cálido</span><b id="glTmpOut">-25</b></div>
+              <input type="range" id="glTmp" class="temp-bar" min="-100" max="100" value="-25" />
+            </div>
           </div>
           <div id="rbBody" hidden>
             <div class="tabs center" id="rbModes">
@@ -170,11 +173,11 @@
     </div>
   </section>
 
-  <script src="presets.js?v=29"></script>
-  <script src="raw.js?v=29"></script>
-  <script src="lightroom.js?v=29"></script>
-  <script src="app.js?v=29"></script>
-  <script src="admin.js?v=29"></script>
-  <script src="extras.js?v=29"></script>
+  <script src="presets.js?v=30"></script>
+  <script src="raw.js?v=30"></script>
+  <script src="lightroom.js?v=30"></script>
+  <script src="app.js?v=30"></script>
+  <script src="admin.js?v=30"></script>
+  <script src="extras.js?v=30"></script>
 </body>
 </html>
