@@ -65,7 +65,7 @@
   // =================== EFECTOS EXTRA ===================
   const FX = {
     stars: { label: "Estrellas", amount: 60 },
-    fisheye: { label: "Ojo de pez", amount: 70 },
+    fisheye: { label: "Ojo de pez", amount: 40 },
     halation: { label: "Halación", amount: 60 },
     split: { label: "Dispersión RGB", amount: 40 },
     leak: { label: "Fuga de luz", amount: 50 },
