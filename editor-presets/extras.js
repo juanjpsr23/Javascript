@@ -236,6 +236,7 @@
     }
   }
   const chips = document.querySelector(".fx-chips");
+  let msgT; const flashMsg = (t) => { const el = $("status"); el.textContent = t; clearTimeout(msgT); msgT = setTimeout(() => (el.textContent = ""), 2500); };
 
   // =================== TEXTURAS 4K (superpuestas) ===================
   const TEX = {
@@ -308,9 +309,19 @@
     b.onclick = () => {
       const st = app().state; app().remember();
       st.fx2[k] = st.fx2[k] || { on: false, amount: f.amount };
-      const sel = document.querySelector(".fx-chips .chip.sel");
-      if (st.fx2[k].on && sel === b) { st.fx2[k].on = false; app().fxSelect(null); }
-      else { st.fx2[k].on = true; app().fxSelect(k); }
+      if (k.startsWith("tex_")) {
+        // texturas: un toque la pone, otro toque la quita; máximo 2 a la vez
+        if (st.fx2[k].on) { st.fx2[k].on = false; delete st.fx2[k].t; app().fxSelect(null); }
+        else {
+          const act = Object.keys(st.fx2).filter((x) => x.startsWith("tex_") && st.fx2[x].on).sort((a, c) => st.fx2[a].t - st.fx2[c].t);
+          if (act.length >= 2) { st.fx2[act[0]].on = false; flashMsg(`Máximo 2 texturas: se quitó ${FX[act[0]].label}`); }
+          st.fx2[k].on = true; st.fx2[k].t = Date.now(); app().fxSelect(k);
+        }
+      } else {
+        const sel = document.querySelector(".fx-chips .chip.sel");
+        if (st.fx2[k].on && sel === b) { st.fx2[k].on = false; app().fxSelect(null); }
+        else { st.fx2[k].on = true; app().fxSelect(k); }
+      }
       app().updatePreview();
     };
     if (k.startsWith("tex_")) groups[groupOf(k.slice(4))].appendChild(b);
