@@ -149,5 +149,28 @@ window.PRESETS = [
       "PostCropVignetteAmount": -25, "PostCropVignetteMidpoint": 40, "PostCropVignetteFeather": 70,
       "WhiteBalance": "Custom"
     }
+  },
+  {
+    "id": "preset-05",
+    "name": "AZUL NOCHE",
+    "glow": 60,
+    "lr": {
+      "Temperature": 3500, "Tint": -10,
+      "Exposure2012": 0.1, "Contrast2012": 28,
+      "Highlights2012": 5, "Shadows2012": -10,
+      "Whites2012": 35, "Blacks2012": -5,
+      "Dehaze": -12, "Vibrance": 10, "Saturation": -10,
+      "ToneCurve": [[0, 16], [60, 38], [128, 124], [200, 218], [255, 252]],
+      "ToneCurveBlue": [[0, 34], [128, 146], [255, 255]],
+      "ToneCurveRed": [[0, 6], [128, 112], [255, 245]],
+      "ToneCurveGreen": [[0, 12], [128, 130], [255, 252]],
+      "SplitToningShadowHue": 200, "SplitToningShadowSaturation": 70,
+      "SplitToningHighlightHue": 198, "SplitToningHighlightSaturation": 35,
+      "HSLSaturation": [-15, -30, -50, -30, 20, 30, 0, 0],
+      "HSLLuminance": [0, 0, -10, 0, 15, 15, 0, 0],
+      "GrainAmount": 55, "GrainSize": 40,
+      "PostCropVignetteAmount": -25, "PostCropVignetteMidpoint": 40, "PostCropVignetteFeather": 70,
+      "WhiteBalance": "Custom"
+    }
   }
 ];
