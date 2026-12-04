@@ -53,6 +53,7 @@
   const clamp01 = (x) => (x < 0 ? 0 : x > 1 ? 1 : x);
 
   async function applyPreset(imageData, preset, intensity) {
+    if (!preset) return imageData;
     if (preset.lr && window.Lightroom) return Lightroom.process(imageData, preset.lr, intensity);
     const lut = preset.lut ? await loadLUT(preset.lut) : null;
     const p = Object.assign({ exposure: 0, contrast: 0, highlights: 0, shadows: 0, temperature: 0,
@@ -148,10 +149,15 @@
   // ---------- UI ----------
   const fileInput = $("fileInput"), dz = $("dropzone");
   const W = (img) => img.naturalWidth || img.width, H = (img) => img.naturalHeight || img.height;
-  const fill = (input) => {   // relleno verde de los sliders (Chrome/Safari)
-    const p = ((input.value - input.min) / (input.max - input.min)) * 100;
-    input.style.setProperty("--p", p + "%");
+  const fill = (input) => {   // relleno verde de los sliders (desde el centro si hay negativos)
+    const min = +input.min || 0, max = input.max === "" ? 100 : +input.max;
+    const pos = (v) => ((v - min) / (max - min)) * 100;
+    const p = pos(+input.value), z = min < 0 ? pos(0) : 0;
+    input.style.setProperty("--a", Math.min(p, z) + "%");
+    input.style.setProperty("--p", Math.max(p, z) + "%");
   };
+  document.addEventListener("input", (e) => { if (e.target.type === "range") fill(e.target); });
+  window.fillSlider = fill;
 
   $("pickBtn").onclick = (e) => { e.stopPropagation(); fileInput.click(); };
   dz.onclick = (e) => { if (e.target === dz) fileInput.click(); };
@@ -191,7 +197,7 @@
     dz.hidden = true; $("editor").hidden = false;
     state.crop = null; closeCrop(); if (window.resetZoom) window.resetZoom();
     state.previewBase = drawScaled(state.img, PREVIEW_MAX, $("originalCanvas"));
-    state.preset = state.preset || window.PRESETS[0];
+    state.preset = null;   // empieza sin preset: el usuario elige
     history.length = 0; $("undoBtn").disabled = true;
     buildPresetList();
     setTimeout(() => $("hint").classList.add("gone"), 3500);
@@ -225,12 +231,12 @@
       tabs.appendChild(t);
     });
     const list = $("presetList"); list.innerHTML = "";
-    window.PRESETS.forEach((preset) => {
+    [null, ...window.PRESETS].forEach((preset) => {
       const btn = document.createElement("button");
-      btn.type = "button"; btn.dataset.cat = preset.category || "";
+      btn.type = "button"; btn.dataset.cat = (preset && preset.category) || "";
       btn.className = "preset" + (preset === state.preset ? " active" : "");
       const c = document.createElement("canvas");
-      const label = document.createElement("span"); label.textContent = preset.name;
+      const label = document.createElement("span"); label.textContent = preset ? preset.name : "Original";
       btn.append(c, label);
       btn.onclick = () => {
         if (state.preset === preset) return;
@@ -240,7 +246,7 @@
       };
       list.appendChild(btn);
       drawSquare(state.img, THUMB, c);
-      renderInto(c, preset, 1).catch((err) => { label.textContent += " ⚠"; console.error(err); });
+      if (preset) renderInto(c, preset, 1).catch((err) => { label.textContent += " ⚠"; console.error(err); });
     });
   }
 
@@ -278,7 +284,7 @@
   $("undoBtn").onclick = async () => {
     const s = history.pop(); if (!s) return;
     const o = JSON.parse(s);
-    state.preset = window.PRESETS.find((p) => p.id === o.p) || state.preset;
+    state.preset = window.PRESETS.find((p) => p.id === o.p) || null;
     state.intensity = o.i; state.adj = o.a; state.glow = o.g; state.radial = o.r;
     const cropChanged = JSON.stringify(state.crop) !== JSON.stringify(o.c);
     state.crop = o.c; lastSnap = null;
@@ -410,7 +416,7 @@
       chips.appendChild(c);
     });
     const [, label, , min, max, step] = adjDef();
-    Object.assign(ruler, { min, max, step }); ruler.value = state.adj[adjKey] || 0;
+    Object.assign(ruler, { min, max, step }); ruler.value = state.adj[adjKey] || 0; fill(ruler);
     $("adjName").textContent = label;
     $("adjVal").textContent = state.adj[adjKey] ? fmt(+ruler.value, step) : "0";
   }
@@ -501,8 +507,8 @@
     $("glBody").hidden = !(fxSel === "glow" && state.glow.on);
     $("rbBody").hidden = !(fxSel === "radial" && state.radial.on);
     $("fxEmpty").hidden = !$("glBody").hidden || !$("rbBody").hidden;
-    $("glAmt").value = state.glow.amount; $("glAmtOut").textContent = state.glow.amount;
-    $("rbAmt").value = state.radial.amount; $("rbAmtOut").textContent = state.radial.amount;
+    $("glAmt").value = state.glow.amount; $("glAmtOut").textContent = state.glow.amount; fill($("glAmt"));
+    $("rbAmt").value = state.radial.amount; $("rbAmtOut").textContent = state.radial.amount; fill($("rbAmt"));
     $("rbSize").value = state.radial.size; $("rbSizeOut").textContent = state.radial.size; fill($("rbSize"));
     $("rbModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === state.radial.mode));
   }
@@ -526,7 +532,7 @@
   function syncControls() {
     $("intensity").value = Math.round(state.intensity * 100); fill($("intensity"));
     $("intensityOut").textContent = Math.round(state.intensity * 100);
-    $("presetList").querySelectorAll(".preset").forEach((b, i) => b.classList.toggle("active", window.PRESETS[i] === state.preset));
+    $("presetList").querySelectorAll(".preset").forEach((b, i) => b.classList.toggle("active", [null, ...window.PRESETS][i] === state.preset));
     renderAdj(); renderFx();
   }
   fill($("intensity"));
@@ -543,7 +549,7 @@
       full.toBlob((blob) => {
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
-        a.download = `${state.fileName}-${state.preset.id}.jpg`;
+        a.download = `${state.fileName}-${state.preset ? state.preset.id : "editada"}.jpg`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         done("¡Listo! Foto descargada.");

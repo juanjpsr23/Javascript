@@ -205,14 +205,15 @@
         let dl = 0;
         if (fine) dl += (tex * 0.55 + shp * 0.35) * (l - fine[p]);
         if (coarse) { const m = 1 - ((2 * l - 1) ** 2), c = coarse(x, y); dl += (cla * 0.3 + dh * 0.2) * m * (l - c); }
-        if (dl) { r += dl; gg += dl; b += dl; }
+        if (dl) { r = clamp01(r + dl); gg = clamp01(gg + dl); b = clamp01(b + dl); }
+        r = clamp01(r); gg = clamp01(gg); b = clamp01(b);
 
         // HSL por color + saturación + vibración
         const mx = Math.max(r, gg, b), mn = Math.min(r, gg, b), d = mx - mn;
         if (d > 1e-4 && (hslH || hslS || hslL || sat !== 1 || vib)) {
           let hue = mx === r ? ((gg - b) / d) % 6 : mx === gg ? (b - r) / d + 2 : (r - gg) / d + 4;
           hue = (hue * 60 + 360) % 360;
-          const lum = (mx + mn) / 2; let s = d / (1 - Math.abs(2 * lum - 1) || 1), ll = lum;
+          const lum = (mx + mn) / 2; let s = d / Math.max(1e-4, 1 - Math.abs(2 * lum - 1)), ll = lum;
           let hs = 0, ss = 0, ls = 0;
           if (hslH || hslS || hslL) {
             let k = 0; while (k < 7 && hue >= centers[k + 1]) k++;
