@@ -229,9 +229,47 @@
     }
   }
   const chips = document.querySelector(".fx-chips");
+
+  // =================== TEXTURAS 4K (superpuestas) ===================
+  const TEX = {
+    polvo: { label: "Polvo y rayones", file: "textures/polvo-rayones.jpg", mode: "screen", amount: 70, norot: true },
+    leak: { label: "Fuga de luz", file: "textures/fuga-de-luz.jpg", mode: "screen", amount: 70 },
+    grano: { label: "Grano 35mm", file: "textures/grano-35mm.jpg", mode: "overlay", amount: 60 },
+    papel: { label: "Papel escaneado", file: "textures/papel-escaneo.jpg", mode: "overlay", amount: 70 },
+    prisma: { label: "Prisma", file: "textures/prisma.jpg", mode: "screen", amount: 70 },
+    marco: { label: "Marco de película", file: "textures/marco-pelicula.jpg", mode: "multiply", amount: 100 },
+  };
+  const texCache = {};
+  const loadTex = (k) => texCache[k] || (texCache[k] = new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = TEX[k].file + "?v=1"; }));
+  // dibuja la textura cubriendo la foto (la gira si la foto es vertical)
+  function texLayer(im, w, h, norot) {
+    const c = document.createElement("canvas"); c.width = w; c.height = h; const g = c.getContext("2d", { willReadFrequently: true });
+    const rot = !norot && (h > w) !== (im.height > im.width);
+    const iw = rot ? im.height : im.width, ih = rot ? im.width : im.height, s = Math.max(w / iw, h / ih);
+    g.translate(w / 2, h / 2); if (rot) g.rotate(Math.PI / 2);
+    g.drawImage(im, -im.width * s / 2, -im.height * s / 2, im.width * s, im.height * s);
+    return g.getImageData(0, 0, w, h).data;
+  }
+  async function applyTextures(id, st) {
+    const { width: w, height: h, data: d } = id;
+    for (const k of Object.keys(TEX)) {
+      const t = st["tex_" + k]; if (!t || !t.on) continue;
+      let im; try { im = await loadTex(k); } catch (e) { continue; }
+      const L = texLayer(im, w, h, TEX[k].norot), a = t.amount / 100, mode = TEX[k].mode;
+      for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) {
+        const b = d[i + j] / 255, s = L[i + j] / 255;
+        const r = mode === "screen" ? 1 - (1 - b) * (1 - s) : mode === "multiply" ? b * s : (b < 0.5 ? 2 * b * s : 1 - 2 * (1 - b) * (1 - s));
+        d[i + j] = (b + (r - b) * a) * 255;
+      }
+    }
+  }
+  const texRow = document.createElement("div"); texRow.className = "chips fx-chips tex-chips";
+  const texTitle = document.createElement("p"); texTitle.className = "tex-title"; texTitle.textContent = "Texturas 4K";
+  chips.after(texTitle, texRow);
+  Object.entries(TEX).forEach(([k, f]) => { FX["tex_" + k] = { label: f.label, amount: f.amount }; });
   Object.entries(FX).forEach(([k, f]) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.id = "fx-" + k;
-    b.innerHTML = `<span>${{ stars: "✶", fisheye: "◉", halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
+    b.innerHTML = k.startsWith("tex_") ? `<span class="tex-thumb" style="background-image:url(${TEX[k.slice(4)].file}?v=1)"></span>${f.label}` : `<span>${{ stars: "✶", fisheye: "◉", halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
     b.onclick = () => {
       const st = app().state; app().remember();
       st.fx2[k] = st.fx2[k] || { on: false, amount: f.amount };
@@ -240,14 +278,14 @@
       else { st.fx2[k].on = true; app().fxSelect(k); }
       app().updatePreview();
     };
-    chips.appendChild(b);
+    (k.startsWith("tex_") ? texRow : chips).appendChild(b);
   });
   $("sfAmt").addEventListener("input", (e) => {
     const k = $("sfBody").dataset.k, st = app().state; if (!k) return;
     app().remember(); st.fx2[k].amount = +e.target.value; $("sfAmtOut").textContent = e.target.value; refresh();
   });
   window.MoreFx = {
-    apply, fisheye: fisheyeFx,
+    apply, applyTextures, fisheye: fisheyeFx,
     render(sel) {   // devuelve true si muestra su panel
       const st = app() ? app().state.fx2 : {};
       Object.keys(FX).forEach((k) => { const b = $("fx-" + k); if (!b) return;

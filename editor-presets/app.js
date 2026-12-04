@@ -146,6 +146,7 @@
       });
     }
     if (withFx && window.MoreFx) MoreFx.apply(id, state.fx2);
+    if (withFx && window.MoreFx) await MoreFx.applyTextures(id, state.fx2);
     ctx.putImageData(id, 0, 0);
   }
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
