@@ -97,6 +97,22 @@ window.PRESETS = [
     }
   },
   {
+    "id": "preset-02",
+    "name": "GOLDEN HOUR",
+    "lr": {
+      "Temperature": 5700, "Tint": 6,
+      "Exposure2012": 0.45, "Contrast2012": 12,
+      "Highlights2012": -35, "Shadows2012": 30,
+      "Whites2012": 5, "Blacks2012": -8,
+      "Texture": 10, "Clarity2012": 8, "Dehaze": 4,
+      "Vibrance": 20, "Saturation": 6,
+      "HSLHue": [0, 6, 10, -12, 0, 0, 0, 0],
+      "HSLSaturation": [0, 8, -5, 10, 0, 0, 0, 0],
+      "HSLLuminance": [6, 10, 6, 8, 0, 0, 0, 0],
+      "WhiteBalance": "Custom"
+    }
+  },
+  {
     "id": "golden",
     "name": "Golden Hour",
     "exposure": 0.1,
