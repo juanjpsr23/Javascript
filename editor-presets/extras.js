@@ -149,19 +149,20 @@
   }
 
   // ---- Ojo de pez: bola un poco abombada que se funde con el fondo (eco borroso del círculo + negro con grano) ----
-  function fisheyeFx(id, k) {
+  function fisheyeFx(id, k, opts = {}) {
+    const P = Object.assign({ size: 1, bulge: 1, edge: 1, echo: 1, bg: 1, noise: 1 }, opts);
     const { width: w, height: h, data: d } = id, src = d.slice();
-    const cx = w / 2, cy = h / 2, Rr = Math.min(w * 0.52, h * 0.45);
+    const cx = w / 2, cy = h / 2, Rr = Math.min(w * 0.52, h * 0.45) * P.size;
     let mr = 0, mg = 0, mb = 0, cnt = 0;
     for (let p = 0; p < src.length; p += 64) { mr += src[p]; mg += src[p + 1]; mb += src[p + 2]; cnt++; }
     mr /= cnt; mg /= cnt; mb /= cnt;
     // 1) la bola: centro un poquito inflado, bordes muy comprimidos (se "estiran" alrededor)
-    const ball = new ImageData(w, h), b = ball.data, bulge = 1.04 + 0.08 * k;
+    const ball = new ImageData(w, h), b = ball.data, bulge = 1 + (0.04 + 0.08 * k) * P.bulge;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) / Rr; if (r > 1) continue;
       const dist = r * Rr, ca = Math.abs(dx) / (dist || 1), sa = Math.abs(dy) / (dist || 1);
       const maxD = Math.min(ca > 1e-6 ? (w / 2) / ca : 1e9, sa > 1e-6 ? (h / 2) / sa : 1e9);
-      const gD = (dist / bulge) * (1 + 1.6 * k * r ** 4);   // centro un poco inflado, borde se aprieta
+      const gD = (dist / bulge) * (1 + 1.6 * k * P.edge * r ** 4);   // centro un poco inflado, borde se aprieta
       const q = dist ? maxD * Math.tanh(gD / maxD) / dist : 1 / bulge;
       let sx = cx + dx * q, sy = cy + dy * q;
       sx = Math.max(0, Math.min(w - 1.001, sx)); sy = Math.max(0, Math.min(h - 1.001, sy));
@@ -174,14 +175,14 @@
     const B = mk(); B.getContext("2d").putImageData(ball, 0, 0);
     // 2) composición: fondo con el color de la foto, eco borroso del círculo, anillo oscuro, bola
     const C = mk(), g = C.getContext("2d", { willReadFrequently: true });
-    g.fillStyle = `rgb(${16 + mr * 0.12},${16 + mg * 0.12},${18 + mb * 0.12})`; g.fillRect(0, 0, w, h);
+    const bgk = 0.12 * P.bg, bgb = 16 * P.bg; g.fillStyle = `rgb(${bgb + mr * bgk},${bgb + mg * bgk},${bgb + 2 + mb * bgk})`; g.fillRect(0, 0, w, h);
     const S = Math.max(w, h);
     const draw = (scale, dyOff, blur, alpha, op = "source-over") => {
       g.save(); g.globalCompositeOperation = op; g.globalAlpha = alpha; g.filter = `blur(${blur}px)`;
       g.translate(cx, cy + dyOff); g.scale(scale, scale); g.drawImage(B, -cx, -cy); g.restore();
     };
-    draw(1.06, S * 0.022, S * 0.012, 0.85, "screen");        // destello/eco del círculo (más abajo)
-    draw(1.14, S * 0.035, S * 0.045, 0.5, "screen");         // resplandor más amplio
+    draw(1.06, S * 0.022, S * 0.012, Math.min(1, 0.85 * P.echo), "screen");        // destello/eco del círculo (más abajo)
+    draw(1.14, S * 0.035, S * 0.045, Math.min(1, 0.5 * P.echo), "screen");         // resplandor más amplio
     g.save(); g.filter = `blur(${S * 0.012}px)`; g.fillStyle = "rgba(6,6,8,.6)";   // franja oscura entre bola y eco
     g.beginPath(); g.ellipse(cx, cy + S * 0.012, Rr * 1.02, Rr * 1.02, 0, 0, 7); g.fill(); g.restore();
     g.drawImage(B, 0, 0);                                    // la bola nítida (sin desenfoque)
@@ -190,7 +191,7 @@
     let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
       const i = (y * w + x) * 4, l = (o[i] + o[i + 1] + o[i + 2]) / 765;
-      const n = (rnd() + rnd() - 1) * (20 - 12 * l), v = 1 - 0.15 * Math.pow(Math.hypot((x - cx) / w, (y - cy) / h) * 1.4, 2);
+      const n = (rnd() + rnd() - 1) * (20 - 12 * l) * P.noise, v = 1 - 0.15 * Math.pow(Math.hypot((x - cx) / w, (y - cy) / h) * 1.4, 2);
       d[i] = (o[i] + n) * v; d[i + 1] = (o[i + 1] + n) * v; d[i + 2] = (o[i + 2] + n) * v;
     }
   }
@@ -246,7 +247,7 @@
     app().remember(); st.fx2[k].amount = +e.target.value; $("sfAmtOut").textContent = e.target.value; refresh();
   });
   window.MoreFx = {
-    apply,
+    apply, fisheye: fisheyeFx,
     render(sel) {   // devuelve true si muestra su panel
       const st = app() ? app().state.fx2 : {};
       Object.keys(FX).forEach((k) => { const b = $("fx-" + k); if (!b) return;
