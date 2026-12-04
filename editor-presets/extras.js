@@ -237,6 +237,10 @@
     grano: { label: "Grano 35mm", file: "textures/grano-35mm.jpg", mode: "overlay", amount: 60 },
     papel: { label: "Papel escaneado", file: "textures/papel-escaneo.jpg", mode: "overlay", amount: 70 },
     prisma: { label: "Prisma", file: "textures/prisma.jpg", mode: "screen", amount: 70 },
+    l_cristal: { label: "Light · Cristal", file: "textures/light-cristal.jpg", mode: "screen", amount: 80, pack: "lights" },
+    l_arcoiris: { label: "Light · Arcoíris", file: "textures/light-arcoiris.jpg", mode: "screen", amount: 80, pack: "lights" },
+    l_azul: { label: "Light · Azul", file: "textures/light-azul.jpg", mode: "screen", amount: 80, pack: "lights" },
+    l_pelicula: { label: "Light · Película", file: "textures/light-pelicula.jpg", mode: "screen", amount: 80, pack: "lights" },
     marco: { label: "Marco de película", file: "textures/marco-pelicula.jpg", mode: "multiply", amount: 100 },
   };
   const texCache = {};
