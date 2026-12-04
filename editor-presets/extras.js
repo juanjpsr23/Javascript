@@ -148,38 +148,50 @@
     for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - o[i + j] / 255);
   }
 
-  // ---- Ojo de pez circular: el centro casi igual, solo se curvan los bordes; fuera, negro grisáceo con el color de la foto y ruido ----
+  // ---- Ojo de pez: bola un poco abombada que se funde con el fondo (eco borroso del círculo + negro con grano) ----
   function fisheyeFx(id, k) {
     const { width: w, height: h, data: d } = id, src = d.slice();
-    const cx = w / 2, cy = h / 2, Rr = Math.min(w * 0.53, h * 0.47);
-    const c = 0.25 + 0.75 * k;                       // cuánto se aprietan los bordes
-    let mr = 0, mg = 0, mb = 0, cnt = 0;              // color medio de la foto
+    const cx = w / 2, cy = h / 2, Rr = Math.min(w * 0.52, h * 0.45);
+    let mr = 0, mg = 0, mb = 0, cnt = 0;
     for (let p = 0; p < src.length; p += 64) { mr += src[p]; mg += src[p + 1]; mb += src[p + 2]; cnt++; }
     mr /= cnt; mg /= cnt; mb /= cnt;
-    let seed = 99; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    // 1) la bola: centro un poquito inflado, bordes muy comprimidos (se "estiran" alrededor)
+    const ball = new ImageData(w, h), b = ball.data, bulge = 1.04 + 0.08 * k;
     for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const i = (y * w + x) * 4, dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) / Rr;
-      if (r > 1) {
-        const spill = Math.exp(-(r - 1) / 0.18) * 0.35;   // un poco de luz que se escapa del lente
-        const n = (rnd() + rnd() - 1) * 16;
-        d[i] = 14 + mr * (0.14 + spill) + n; d[i + 1] = 14 + mg * (0.14 + spill) + n; d[i + 2] = 16 + mb * (0.14 + spill) + n;
-        continue;
-      }
-      // centro casi igual (escala ~1); hacia el borde se comprime suave sin salirse de la foto
+      const dx = x - cx, dy = y - cy, r = Math.hypot(dx, dy) / Rr; if (r > 1) continue;
       const dist = r * Rr, ca = Math.abs(dx) / (dist || 1), sa = Math.abs(dy) / (dist || 1);
       const maxD = Math.min(ca > 1e-6 ? (w / 2) / ca : 1e9, sa > 1e-6 ? (h / 2) / sa : 1e9);
-      const z = 1 - 0.12 * c, q = dist ? maxD * Math.tanh(z * dist * (1 + 0.6 * c) / maxD) / (1 + 0.6 * c) * (1 + 0.6 * c) / dist : z;
+      const gD = (dist / bulge) * (1 + 1.6 * k * r ** 4);   // centro un poco inflado, borde se aprieta
+      const q = dist ? maxD * Math.tanh(gD / maxD) / dist : 1 / bulge;
       let sx = cx + dx * q, sy = cy + dy * q;
       sx = Math.max(0, Math.min(w - 1.001, sx)); sy = Math.max(0, Math.min(h - 1.001, sy));
-      const x0 = sx | 0, y0 = sy | 0, fx = sx - x0, fy = sy - y0, j = (y0 * w + x0) * 4;
-      const vig = 1 - 0.45 * Math.pow(r, 4);
-      const rim = Math.exp(-Math.pow((r - 0.99) / 0.008, 2)) * 0.6 + Math.exp(-Math.pow((r - 0.95) / 0.035, 2)) * 0.15;
-      const edge = Math.min(1, (1 - r) / 0.008);
-      for (let ch = 0; ch < 3; ch++) {
-        const v = (src[j + ch] * (1 - fx) + src[j + 4 + ch] * fx) * (1 - fy) + (src[j + w * 4 + ch] * (1 - fx) + src[j + w * 4 + 4 + ch] * fx) * fy;
-        const out = [14 + mr * 0.49, 14 + mg * 0.49, 16 + mb * 0.49][ch];
-        d[i + ch] = Math.min(255, v * vig * (1 + rim * 1.6) + rim * 18) * edge + out * (1 - edge);
-      }
+      const x0 = sx | 0, y0 = sy | 0, fx = sx - x0, fy = sy - y0, j = (y0 * w + x0) * 4, i = (y * w + x) * 4;
+      const vig = 1 - 0.35 * Math.pow(r, 5);
+      for (let c = 0; c < 3; c++) b[i + c] = ((src[j + c] * (1 - fx) + src[j + 4 + c] * fx) * (1 - fy) + (src[j + w * 4 + c] * (1 - fx) + src[j + w * 4 + 4 + c] * fx) * fy) * vig;
+      b[i + 3] = 255 * Math.min(1, (1 - r) / 0.02);   // borde suave
+    }
+    const mk = () => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+    const B = mk(); B.getContext("2d").putImageData(ball, 0, 0);
+    // 2) composición: fondo con el color de la foto, eco borroso del círculo, anillo oscuro, bola
+    const C = mk(), g = C.getContext("2d", { willReadFrequently: true });
+    g.fillStyle = `rgb(${16 + mr * 0.12},${16 + mg * 0.12},${18 + mb * 0.12})`; g.fillRect(0, 0, w, h);
+    const S = Math.max(w, h);
+    const draw = (scale, dyOff, blur, alpha, op = "source-over") => {
+      g.save(); g.globalCompositeOperation = op; g.globalAlpha = alpha; g.filter = `blur(${blur}px)`;
+      g.translate(cx, cy + dyOff); g.scale(scale, scale); g.drawImage(B, -cx, -cy); g.restore();
+    };
+    draw(1.06, S * 0.022, S * 0.012, 0.85, "screen");        // destello/eco del círculo (más abajo)
+    draw(1.14, S * 0.035, S * 0.045, 0.5, "screen");         // resplandor más amplio
+    g.save(); g.filter = `blur(${S * 0.012}px)`; g.fillStyle = "rgba(6,6,8,.6)";   // franja oscura entre bola y eco
+    g.beginPath(); g.ellipse(cx, cy + S * 0.012, Rr * 1.02, Rr * 1.02, 0, 0, 7); g.fill(); g.restore();
+    draw(1.0, 0, S * 0.0015, 1);                             // la bola nítida
+    // 3) grano por todo, más fuerte en lo oscuro; viñeta general
+    const o = g.getImageData(0, 0, w, h).data;
+    let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+      const i = (y * w + x) * 4, l = (o[i] + o[i + 1] + o[i + 2]) / 765;
+      const n = (rnd() + rnd() - 1) * (20 - 12 * l), v = 1 - 0.15 * Math.pow(Math.hypot((x - cx) / w, (y - cy) / h) * 1.4, 2);
+      d[i] = (o[i] + n) * v; d[i + 1] = (o[i + 1] + n) * v; d[i + 2] = (o[i + 2] + n) * v;
     }
   }
   function apply(id, st) {
