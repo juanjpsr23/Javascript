@@ -16,9 +16,11 @@
   const pts = () => { const st = app().state; st.curve = st.curve || { m: ID(), r: ID(), g: ID(), b: ID() }; return st.curve[ch]; };
   const isId = (p) => p.length === 2 && p[0][0] === 0 && p[0][1] === 0 && p[1][0] === 255 && p[1][1] === 255;
   function draw() {
-    const W = cv.clientWidth || 300, H = cv.clientHeight || 220, dpr = devicePixelRatio || 1;
-    cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    cx.clearRect(0, 0, W, H);
+    const CW = cv.clientWidth || 300, CH = cv.clientHeight || 220, dpr = devicePixelRatio || 1;
+    cv.width = CW * dpr; cv.height = CH * dpr; cx.setTransform(dpr, 0, 0, dpr, PAD * dpr, PAD * dpr);
+    cx.clearRect(-PAD, -PAD, CW, CH);
+    const W = CW - 2 * PAD, H = CH - 2 * PAD;
+    cx.strokeStyle = "rgba(255,255,255,.25)"; cx.strokeRect(0, 0, W, H);
     cx.strokeStyle = "rgba(255,255,255,.12)"; cx.lineWidth = 1;
     for (let i = 1; i < 4; i++) { cx.beginPath(); cx.moveTo(W * i / 4, 0); cx.lineTo(W * i / 4, H); cx.moveTo(0, H * i / 4); cx.lineTo(W, H * i / 4); cx.stroke(); }
     cx.beginPath(); cx.moveTo(0, H); cx.lineTo(W, 0); cx.strokeStyle = "rgba(255,255,255,.18)"; cx.stroke();
@@ -26,16 +28,21 @@
     cx.beginPath();
     for (let i = 0; i < 256; i++) { const x = i / 255 * W, y = H - t[i] * H; i ? cx.lineTo(x, y) : cx.moveTo(x, y); }
     cx.strokeStyle = COLORS[ch]; cx.lineWidth = 2; cx.stroke();
-    p.forEach(([x, y], i) => { cx.beginPath(); cx.arc(x / 255 * W, H - y / 255 * H, i === drag ? 8 : 6, 0, 7); cx.fillStyle = COLORS[ch]; cx.fill(); });
+    p.forEach(([x, y], i) => { cx.beginPath(); cx.arc(x / 255 * W, H - y / 255 * H, i === drag ? 11 : 8, 0, 7); cx.fillStyle = COLORS[ch]; cx.fill(); cx.lineWidth = 2; cx.strokeStyle = "rgba(0,0,0,.6)"; cx.stroke(); });
     document.querySelectorAll("#curveCh .tab").forEach((b) => b.classList.toggle("active", b.dataset.ch === ch));
   }
-  const toPt = (e) => { const r = cv.getBoundingClientRect();
+  const PAD = 18;   // margen: los puntos de los extremos quedan dentro y se pueden agarrar
+  const inner = () => { const r = cv.getBoundingClientRect(); return { left: r.left + PAD, top: r.top + PAD, width: r.width - 2 * PAD, height: r.height - 2 * PAD }; };
+  const toPt = (e) => { const r = inner();
     return [Math.max(0, Math.min(255, (e.clientX - r.left) / r.width * 255)), Math.max(0, Math.min(255, (1 - (e.clientY - r.top) / r.height) * 255))]; };
   let lastTap = 0;
   cv.addEventListener("pointerdown", (e) => {
     e.preventDefault(); cv.setPointerCapture(e.pointerId); app().remember();
-    const p = pts(), [x, y] = toPt(e), r = cv.getBoundingClientRect(), k = 255 / r.width;
-    drag = p.findIndex(([px, py]) => Math.hypot(px - x, (py - y) * r.width / r.height) < 22 * k);
+    const p = pts(), [x, y] = toPt(e), r = inner();
+    // el punto más cercano dentro de 34 px (en pantalla), así los extremos se agarran fácil
+    let best = -1, bd = 34;
+    p.forEach(([px, py], i) => { const dpx = Math.hypot((px - x) / 255 * r.width, (py - y) / 255 * r.height); if (dpx < bd) { bd = dpx; best = i; } });
+    drag = best;
     if (drag > 0 && drag < p.length - 1 && Date.now() - lastTap < 300) { p.splice(drag, 1); drag = -1; draw(); refresh(); return; }
     lastTap = Date.now();
     if (drag < 0) { p.push([x, y]); p.sort((a, b) => a[0] - b[0]); drag = p.findIndex((q) => q[0] === x); }
