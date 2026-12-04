@@ -147,60 +147,93 @@
 
   // ---------- UI ----------
   const fileInput = $("fileInput"), dz = $("dropzone");
+  const W = (img) => img.naturalWidth || img.width, H = (img) => img.naturalHeight || img.height;
+  const fill = (input) => {   // relleno verde de los sliders (Chrome/Safari)
+    const p = ((input.value - input.min) / (input.max - input.min)) * 100;
+    input.style.setProperty("--p", p + "%");
+  };
+
   $("pickBtn").onclick = (e) => { e.stopPropagation(); fileInput.click(); };
-  dz.onclick = () => fileInput.click();
+  dz.onclick = (e) => { if (e.target === dz) fileInput.click(); };
   dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("over"); };
   dz.ondragleave = () => dz.classList.remove("over");
   dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("over"); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); };
   fileInput.onchange = () => fileInput.files[0] && loadFile(fileInput.files[0]);
   $("newBtn").onclick = () => { fileInput.value = ""; fileInput.click(); };
 
-  const W = (img) => img.naturalWidth || img.width, H = (img) => img.naturalHeight || img.height;
-
   async function loadFile(file) {
     state.fileName = file.name.replace(/\.[^.]+$/, "");
     if (window.RawLoader && RawLoader.isRaw(file)) {
+      if (!$("editor").hidden) setStatus("Abriendo RAW…");
       dz.classList.add("busy"); showLoading(true);
       try {
-        const { canvas, full } = await RawLoader.load(file, (t) => (dz.querySelector(".dz-msg").textContent = t));
+        const { canvas, full } = await RawLoader.load(file, (t) => { dz.querySelector(".dz-msg").textContent = t; setStatus(t); });
         state.img = canvas;
         await startEditor();
-        setStatus(full ? `RAW revelado (${canvas.width}×${canvas.height})`
-          : `RAW abierto con la vista previa de la cámara (${canvas.width}×${canvas.height})`);
+        flash(full ? `RAW revelado (${canvas.width}×${canvas.height})` : "RAW abierto con la vista previa de la cámara");
       } catch (err) {
         alert("No se pudo abrir el archivo RAW: " + err.message);
       } finally { dz.classList.remove("busy"); showLoading(false); }
       return;
     }
     if (!file.type.startsWith("image/")) return alert("Ese archivo no es una imagen compatible.");
-    const url = URL.createObjectURL(file);
     const img = new Image();
     img.onload = () => { state.img = img; startEditor(); };
     img.onerror = () => alert("No se pudo abrir la imagen.");
-    img.src = url;
+    img.src = URL.createObjectURL(file);
   }
   function showLoading(on) { dz.querySelector(".dz-msg").textContent = on ? "Abriendo archivo…" : ""; }
+  let flashT;
+  function flash(t) { setStatus(t); clearTimeout(flashT); flashT = setTimeout(() => setStatus(""), 2500); }
 
   async function startEditor() {
     dz.hidden = true; $("editor").hidden = false;
     state.crop = null; closeCrop();
-    const orig = drawScaled(state.img, PREVIEW_MAX, $("originalCanvas"));
-    state.previewBase = orig;
+    state.previewBase = drawScaled(state.img, PREVIEW_MAX, $("originalCanvas"));
     state.preset = state.preset || window.PRESETS[0];
+    history.length = 0; $("undoBtn").disabled = true;
     buildPresetList();
+    setTimeout(() => $("hint").classList.add("gone"), 3500);
     await updatePreview();
   }
 
+  // ---- Dock: altura disponible para la foto ----
+  const dock = $("dock");
+  new ResizeObserver(() => document.documentElement.style.setProperty("--dock", dock.offsetHeight + "px")).observe(dock);
+
+  // ---- Herramientas ----
+  let tool = "presets";
+  function openTool(name) {
+    if (tool === "recortar" && name !== "recortar") closeCrop();
+    tool = name;
+    document.querySelectorAll(".tool").forEach((b) => b.classList.toggle("active", b.dataset.tool === name));
+    document.querySelectorAll(".pane").forEach((p) => (p.hidden = p.dataset.pane !== name));
+    if (name === "recortar") openCrop();
+  }
+  document.querySelectorAll(".tool").forEach((b) => (b.onclick = () => openTool(b.dataset.tool)));
+
+  // ---- Presets ----
   function buildPresetList() {
+    const cats = [...new Set(window.PRESETS.map((p) => p.category).filter(Boolean))];
+    const tabs = $("catTabs"); tabs.innerHTML = ""; tabs.hidden = !cats.length;
+    let current = "Todos";
+    ["Todos", ...cats].forEach((c) => {
+      const t = document.createElement("button"); t.type = "button"; t.className = "tab" + (c === current ? " active" : ""); t.textContent = c;
+      t.onclick = () => { current = c; tabs.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
+        list.querySelectorAll(".preset").forEach((b) => (b.hidden = c !== "Todos" && b.dataset.cat !== c)); };
+      tabs.appendChild(t);
+    });
     const list = $("presetList"); list.innerHTML = "";
     window.PRESETS.forEach((preset) => {
       const btn = document.createElement("button");
+      btn.type = "button"; btn.dataset.cat = preset.category || "";
       btn.className = "preset" + (preset === state.preset ? " active" : "");
       const c = document.createElement("canvas");
       const label = document.createElement("span"); label.textContent = preset.name;
       btn.append(c, label);
       btn.onclick = () => {
-        state.preset = preset;
+        if (state.preset === preset) return;
+        remember(); state.preset = preset;
         list.querySelectorAll(".preset").forEach((b) => b.classList.toggle("active", b === btn));
         updatePreview();
       };
@@ -213,32 +246,73 @@
   let renderToken = 0;
   async function updatePreview() {
     const token = ++renderToken;
-    setStatus("Aplicando preset…");
     await nextFrame();
     if (token !== renderToken) return;
     const out = $("editedCanvas"), base = state.previewBase;
     out.width = base.width; out.height = base.height;
     out.getContext("2d").drawImage(base, 0, 0);
-    try { await renderInto(out, state.preset, state.intensity, true); setStatus(state.preset.name); }
-    catch (err) { setStatus("Error: " + err.message); }
+    try {
+      await renderInto(out, state.preset, state.intensity, true);
+      if (token === renderToken) {
+        // la foto editada también hace de fondo desenfocado
+        const sm = document.createElement("canvas"); sm.width = 64; sm.height = Math.round(64 * out.height / out.width);
+        sm.getContext("2d").drawImage(out, 0, 0, sm.width, sm.height);
+        $("backdrop").style.backgroundImage = `url(${sm.toDataURL("image/jpeg", 0.7)})`;
+      }
+    } catch (err) { setStatus("Error: " + err.message); }
   }
 
+  // ---- Deshacer ----
+  const history = [];
+  const snapshot = () => JSON.stringify({ p: state.preset && state.preset.id, i: state.intensity, a: state.adj, g: state.glow, r: state.radial, c: state.crop });
+  let lastSnap = null, snapT;
+  function remember() {        // guarda el estado ANTES de un cambio (agrupa cambios seguidos)
+    const s = snapshot();
+    if (snapT) return;
+    if (s !== lastSnap) { history.push(s); if (history.length > 50) history.shift(); }
+    lastSnap = s; $("undoBtn").disabled = false;
+    snapT = setTimeout(() => (snapT = null), 600);
+  }
+  $("undoBtn").onclick = async () => {
+    const s = history.pop(); if (!s) return;
+    const o = JSON.parse(s);
+    state.preset = window.PRESETS.find((p) => p.id === o.p) || state.preset;
+    state.intensity = o.i; state.adj = o.a; state.glow = o.g; state.radial = o.r;
+    const cropChanged = JSON.stringify(state.crop) !== JSON.stringify(o.c);
+    state.crop = o.c; lastSnap = null;
+    $("undoBtn").disabled = !history.length;
+    syncControls();
+    if (cropChanged) state.previewBase = drawScaled(state.img, PREVIEW_MAX, $("originalCanvas"), state.crop);
+    await updatePreview();
+  };
+
+  // ---- Ver original (mantener presionado) ----
+  const frame = $("frame");
+  const showOrig = (on) => frame.classList.toggle("show-original", on);
+  for (const el of [frame, $("holdBtn")]) {
+    el.addEventListener("pointerdown", (e) => { e.preventDefault(); showOrig(true); });
+    ["pointerup", "pointerleave", "pointercancel"].forEach((ev) => el.addEventListener(ev, () => showOrig(false)));
+    el.addEventListener("contextmenu", (e) => e.preventDefault());
+  }
+
+  // ---- Intensidad ----
   let intensityTimer;
   $("intensity").oninput = (e) => {
-    state.intensity = e.target.value / 100;
-    $("intensityOut").textContent = e.target.value + "%";
+    remember();
+    state.intensity = e.target.value / 100; fill(e.target);
+    $("intensityOut").textContent = e.target.value;
     clearTimeout(intensityTimer); intensityTimer = setTimeout(updatePreview, 120);
   };
 
   // ---- Ajustes básicos (encima del preset) ----
   const ADJ = [
-    ["Luz", [["exposure", "Exposición", -2, 2, 0.05], ["contrast", "Contraste", -100, 100, 1],
-      ["highlights", "Iluminaciones", -100, 100, 1], ["shadows", "Sombras", -100, 100, 1],
-      ["whites", "Blancos", -100, 100, 1], ["blacks", "Negros", -100, 100, 1]]],
-    ["Color", [["temp", "Temperatura", -100, 100, 1], ["tint", "Matiz", -100, 100, 1],
-      ["vibrance", "Intensidad", -100, 100, 1], ["saturation", "Saturación", -100, 100, 1]]],
-    ["Efectos", [["texture", "Textura", -100, 100, 1], ["clarity", "Claridad", -100, 100, 1],
-      ["grain", "Grano", 0, 100, 1], ["vignette", "Viñeta", -100, 100, 1]]],
+    ["Luz", [["exposure", "Exposición", "☀", -2, 2, 0.05], ["contrast", "Contraste", "◑", -100, 100, 1],
+      ["highlights", "Luces", "◔", -100, 100, 1], ["shadows", "Sombras", "◕", -100, 100, 1],
+      ["whites", "Blancos", "○", -100, 100, 1], ["blacks", "Negros", "●", -100, 100, 1]]],
+    ["Color", [["temp", "Temperatura", "🌡︎", -100, 100, 1], ["tint", "Matiz", "◐", -100, 100, 1],
+      ["vibrance", "Intensidad", "◍", -100, 100, 1], ["saturation", "Saturación", "◉", -100, 100, 1]]],
+    ["Efectos", [["texture", "Textura", "▦", -100, 100, 1], ["clarity", "Claridad", "◇", -100, 100, 1],
+      ["grain", "Grano", "⁘", 0, 100, 1], ["vignette", "Viñeta", "◎", -100, 100, 1]]],
   ];
   function adjToLR() {
     const a = state.adj, v = (k) => a[k] || 0;
@@ -251,57 +325,70 @@
       Clarity2012: v("clarity"), GrainAmount: v("grain"), PostCropVignetteAmount: v("vignette"),
     };
   }
-  const adjInputs = {};
-  (function buildAdj() {
-    const box = $("adjGroups"); let t;
-    const fmt = (x, step) => (x > 0 ? "+" : "") + (step < 1 ? x.toFixed(2) : Math.round(x));
-    ADJ.forEach(([title, items]) => {
-      const h = document.createElement("h3"); h.textContent = title; box.appendChild(h);
-      items.forEach(([key, label, min, max, step]) => {
-        const row = document.createElement("label"); row.className = "field small";
-        row.innerHTML = `<span>${label} <output>0</output></span><input type="range" min="${min}" max="${max}" step="${step}" value="0" />`;
-        const input = row.querySelector("input"), out = row.querySelector("output");
-        const set = (x) => { state.adj[key] = x; input.value = x; out.textContent = x ? fmt(x, step) : "0"; };
-        input.oninput = () => { set(+input.value); clearTimeout(t); t = setTimeout(updatePreview, 150); };
-        input.ondblclick = () => { set(0); updatePreview(); };
-        adjInputs[key] = set;
-        box.appendChild(row);
-      });
+  let adjGroup = 0, adjKey = "exposure";
+  const ruler = $("adjRuler");
+  const adjDef = () => ADJ.flatMap((g) => g[1]).find((d) => d[0] === adjKey);
+  const fmt = (x, step) => (x > 0 ? "+" : "") + (step < 1 ? x.toFixed(2) : Math.round(x));
+  function renderAdj() {
+    const tabs = $("adjTabs"); tabs.innerHTML = "";
+    ADJ.forEach(([title], gi) => {
+      const t = document.createElement("button"); t.type = "button"; t.className = "tab" + (gi === adjGroup ? " active" : ""); t.textContent = title;
+      t.onclick = () => { adjGroup = gi; adjKey = ADJ[gi][1][0][0]; renderAdj(); };
+      tabs.appendChild(t);
     });
-  })();
-  $("adjReset").onclick = (e) => {
-    e.preventDefault(); e.stopPropagation();
-    Object.values(adjInputs).forEach((set) => set(0)); updatePreview();
+    const chips = $("adjChips"); chips.innerHTML = "";
+    ADJ[adjGroup][1].forEach(([key, label, icon]) => {
+      const c = document.createElement("button"); c.type = "button";
+      c.className = "chip" + (key === adjKey ? " active" : "") + (state.adj[key] ? " changed" : "");
+      c.innerHTML = `<span>${icon}</span>${label}`;
+      c.onclick = () => { adjKey = key; renderAdj(); };
+      c.ondblclick = () => { remember(); state.adj[key] = 0; renderAdj(); updatePreview(); };
+      chips.appendChild(c);
+    });
+    const [, label, , min, max, step] = adjDef();
+    Object.assign(ruler, { min, max, step }); ruler.value = state.adj[adjKey] || 0;
+    $("adjName").textContent = label;
+    $("adjVal").textContent = state.adj[adjKey] ? fmt(+ruler.value, step) : "0";
+  }
+  let adjT;
+  ruler.oninput = () => {
+    remember();
+    const step = adjDef()[5];
+    state.adj[adjKey] = +ruler.value;
+    $("adjVal").textContent = +ruler.value ? fmt(+ruler.value, step) : "0";
+    const chip = $("adjChips").querySelector(".chip.active"); if (chip) chip.classList.toggle("changed", !!+ruler.value);
+    clearTimeout(adjT); adjT = setTimeout(updatePreview, 120);
   };
+  ruler.ondblclick = () => { remember(); state.adj[adjKey] = 0; renderAdj(); updatePreview(); };
+  $("adjReset").onclick = () => { remember(); state.adj = {}; renderAdj(); updatePreview(); };
+  renderAdj();
 
   // ---- Recorte ----
   let cropRatio = null, box = null;          // box en fracciones 0–1 de la imagen completa
-  const cropUI = $("cropUI"), cropBox = $("cropBox"), cropCanvas = $("cropCanvas");
-  function closeCrop() { cropUI.hidden = true; $("stage").hidden = false; $("compare").hidden = false; $("cropBtn").hidden = false; }
-  $("cropBtn").onclick = () => {
-    drawScaled(state.img, 1200, cropCanvas);
+  const cropBox = $("cropBox"), cropCanvas = $("cropCanvas");
+  function openCrop() {
+    if (!state.img) return;
+    drawScaled(state.img, 1400, cropCanvas);
     box = state.crop ? { ...state.crop } : { x: 0, y: 0, w: 1, h: 1 };
-    cropUI.hidden = false; $("stage").hidden = true; $("compare").hidden = true; $("cropBtn").hidden = true;
+    $("cropStage").hidden = false; frame.hidden = true;
     drawBox();
-  };
+  }
+  function closeCrop() { $("cropStage").hidden = true; frame.hidden = false; }
   function drawBox() {
     Object.assign(cropBox.style, { left: box.x * 100 + "%", top: box.y * 100 + "%", width: box.w * 100 + "%", height: box.h * 100 + "%" });
   }
-  // proporción en píxeles reales (ancho/alto) → en fracciones de la imagen
   const fracRatio = (r) => r * H(state.img) / W(state.img);
   function fitRatio(r) {
     const fr = fracRatio(r);
-    let w = box.w, h = w / fr;
+    let w = 1, h = w / fr;
     if (h > 1) { h = 1; w = h * fr; }
-    if (w > 1) { w = 1; h = w / fr; }
-    const cx = box.x + box.w / 2, cy = box.y + box.h / 2;
-    box = { w, h, x: Math.min(1 - w, Math.max(0, cx - w / 2)), y: Math.min(1 - h, Math.max(0, cy - h / 2)) };
+    box = { w, h, x: (1 - w) / 2, y: (1 - h) / 2 };
   }
-  $("cropRatios").querySelectorAll(".seg-btn").forEach((b) => b.onclick = () => {
-    $("cropRatios").querySelectorAll(".seg-btn").forEach((x) => x.classList.toggle("active", x === b));
+  $("cropRatios").querySelectorAll(".ratio").forEach((b) => b.onclick = () => {
+    $("cropRatios").querySelectorAll(".ratio").forEach((x) => x.classList.toggle("active", x === b));
     const r = b.dataset.r;
     cropRatio = r === "free" ? null : r === "orig" ? W(state.img) / H(state.img) : +r;
-    if (cropRatio) { box = { x: 0, y: 0, w: 1, h: 1 }; fitRatio(cropRatio); }
+    if (cropRatio) fitRatio(cropRatio);
     drawBox();
   });
   let drag = null;
@@ -319,7 +406,7 @@
       let x0 = s.x, y0 = s.y, x1 = s.x + s.w, y1 = s.y + s.h;
       if (drag.h.includes("w")) x0 = Math.min(x1 - MIN, Math.max(0, x0 + dx)); else x1 = Math.max(x0 + MIN, Math.min(1, x1 + dx));
       if (drag.h.includes("n")) y0 = Math.min(y1 - MIN, Math.max(0, y0 + dy)); else y1 = Math.max(y0 + MIN, Math.min(1, y1 + dy));
-      if (cropRatio) {                       // mantiene la proporción a partir del ancho
+      if (cropRatio) {
         const fr = fracRatio(cropRatio); let w = x1 - x0, h = w / fr;
         if (drag.h.includes("n")) { y0 = y1 - h; if (y0 < 0) { y0 = 0; h = y1; w = h * fr; } }
         else { y1 = y0 + h; if (y1 > 1) { y1 = 1; h = 1 - y0; w = h * fr; } }
@@ -332,44 +419,60 @@
   cropBox.addEventListener("pointerup", () => (drag = null));
   cropBox.addEventListener("pointercancel", () => (drag = null));
   async function setCrop(c) {
-    state.crop = c; closeCrop();
+    remember();
+    state.crop = c;
     state.previewBase = drawScaled(state.img, PREVIEW_MAX, $("originalCanvas"), c);
+    openTool("presets");
     await updatePreview();
   }
   $("cropApply").onclick = () => setCrop(box.w > 0.999 && box.h > 0.999 ? null : { ...box });
-  $("cropCancel").onclick = closeCrop;
   $("cropReset").onclick = () => setCrop(null);
 
-  // ---- Resplandor de luces ----
-  let glTimer;
-  $("glOn").onchange = (e) => { state.glow.on = e.target.checked; $("glBody").hidden = !e.target.checked; updatePreview(); };
-  $("glAmt").oninput = (e) => {
-    state.glow.amount = +e.target.value; $("glAmtOut").textContent = e.target.value;
-    clearTimeout(glTimer); glTimer = setTimeout(updatePreview, 150);
-  };
+  // ---- Efectos ----
+  let fxSel = null;
+  function renderFx() {
+    $("glOn").classList.toggle("on", state.glow.on); $("glOn").setAttribute("aria-pressed", state.glow.on);
+    $("rbOn").classList.toggle("on", state.radial.on); $("rbOn").setAttribute("aria-pressed", state.radial.on);
+    $("glOn").classList.toggle("sel", fxSel === "glow"); $("rbOn").classList.toggle("sel", fxSel === "radial");
+    $("glBody").hidden = !(fxSel === "glow" && state.glow.on);
+    $("rbBody").hidden = !(fxSel === "radial" && state.radial.on);
+    $("fxEmpty").hidden = !$("glBody").hidden || !$("rbBody").hidden;
+    $("glAmt").value = state.glow.amount; $("glAmtOut").textContent = state.glow.amount;
+    $("rbAmt").value = state.radial.amount; $("rbAmtOut").textContent = state.radial.amount;
+    $("rbSize").value = state.radial.size; $("rbSizeOut").textContent = state.radial.size; fill($("rbSize"));
+    $("rbModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === state.radial.mode));
+  }
+  // tocar un efecto: si está apagado lo enciende; si ya está elegido, lo apaga
+  function toggleFx(name, obj) {
+    remember();
+    if (obj.on && fxSel === name) { obj.on = false; fxSel = null; }
+    else { obj.on = true; fxSel = name; }
+    renderFx(); updatePreview();
+  }
+  $("glOn").onclick = () => toggleFx("glow", state.glow);
+  $("rbOn").onclick = () => toggleFx("radial", state.radial);
+  let fxT;
+  const fxChanged = () => { clearTimeout(fxT); fxT = setTimeout(updatePreview, 150); };
+  $("glAmt").oninput = (e) => { remember(); state.glow.amount = +e.target.value; $("glAmtOut").textContent = e.target.value; fxChanged(); };
+  $("rbModes").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { remember(); state.radial.mode = t.dataset.mode; renderFx(); updatePreview(); }));
+  $("rbAmt").oninput = (e) => { remember(); state.radial.amount = +e.target.value; $("rbAmtOut").textContent = e.target.value; fxChanged(); };
+  $("rbSize").oninput = (e) => { remember(); state.radial.size = +e.target.value; $("rbSizeOut").textContent = e.target.value; fill(e.target); fxChanged(); };
+  renderFx();
 
-  // ---- Radial Blur ----
-  let rbTimer;
-  const rbChanged = () => { clearTimeout(rbTimer); rbTimer = setTimeout(updatePreview, 150); };
-  $("rbOn").onchange = (e) => { state.radial.on = e.target.checked; $("rbBody").hidden = !e.target.checked; updatePreview(); };
-  document.querySelectorAll("#rbBody .seg-btn").forEach((b) => b.onclick = () => {
-    document.querySelectorAll("#rbBody .seg-btn").forEach((x) => x.classList.toggle("active", x === b));
-    state.radial.mode = b.dataset.mode; updatePreview();
-  });
-  $("rbAmt").oninput = (e) => { state.radial.amount = +e.target.value; $("rbAmtOut").textContent = e.target.value; rbChanged(); };
-  $("rbSize").oninput = (e) => { state.radial.size = +e.target.value; $("rbSizeOut").textContent = e.target.value; rbChanged(); };
+  function syncControls() {
+    $("intensity").value = Math.round(state.intensity * 100); fill($("intensity"));
+    $("intensityOut").textContent = Math.round(state.intensity * 100);
+    $("presetList").querySelectorAll(".preset").forEach((b, i) => b.classList.toggle("active", window.PRESETS[i] === state.preset));
+    renderAdj(); renderFx();
+  }
+  fill($("intensity"));
 
-  $("compare").oninput = (e) => {
-    const v = +e.target.value;
-    $("stage").classList.toggle("comparing", v > 0);
-    $("originalCanvas").style.clipPath = `inset(0 ${100 - v}% 0 0)`;
-    $("divider").style.left = v + "%";
-  };
-
+  // ---- Descargar ----
   $("downloadBtn").onclick = async () => {
-    const btn = $("downloadBtn"); btn.disabled = true;
+    const btn = $("downloadBtn"); btn.disabled = true; btn.textContent = "Procesando…";
     setStatus("Procesando a resolución completa…");
     await nextFrame();
+    const done = (msg) => { btn.disabled = false; btn.textContent = "Descargar"; flash(msg); };
     try {
       const full = drawScaled(state.img, EXPORT_MAX, undefined, state.crop);
       await renderInto(full, state.preset, state.intensity, true);
@@ -379,13 +482,12 @@
         a.download = `${state.fileName}-${state.preset.id}.jpg`;
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-        setStatus("¡Listo! Foto descargada.");
-        btn.disabled = false;
+        done("¡Listo! Foto descargada.");
       }, "image/jpeg", 0.92);
-    } catch (err) { setStatus("Error: " + err.message); btn.disabled = false; }
+    } catch (err) { done("Error: " + err.message); }
   };
 
   // Acceso para el panel de ajustes privado (admin.js)
-  window.EditorApp = { state, updatePreview, rebuildPresets: () => state.img && buildPresetList() };
+  window.EditorApp = { state, updatePreview, rebuildPresets: () => state.img && buildPresetList(), openTool };
   window.dispatchEvent(new Event("editor-ready"));
 })();

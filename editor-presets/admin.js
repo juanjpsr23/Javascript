@@ -85,7 +85,7 @@
     loadSaved();
     const app = window.EditorApp;
     app.rebuildPresets();
-    const aside = document.querySelector(".panel");
+    const aside = document.querySelector(".pane.panel") || document.querySelector(".panel");
     const box = document.createElement("section");
     box.className = "admin";
     box.innerHTML = `

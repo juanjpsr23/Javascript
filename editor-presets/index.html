@@ -2,117 +2,130 @@
 <html lang="es">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Editor de Fotos · Mis Presets</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b0b0c" />
+  <title>Editor de Presets</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
-  <header class="top">
-    <h1>Editor de Presets</h1>
-    <p>Sube tu foto, elige uno de mis presets y descárgala. Tu foto nunca sale de tu dispositivo.</p>
-  </header>
+  <!-- ===== Pantalla inicial ===== -->
+  <section id="dropzone" class="dropzone">
+    <input type="file" id="fileInput" accept="image/*,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.dng,.raf,.orf,.rw2,.pef,.srw,.x3f,.3fr,.iiq,.erf,.kdc,.mrw,.raw,.rwl" hidden />
+    <div class="dz-inner">
+      <h1>Editor de Presets</h1>
+      <p class="dz-sub">Edita tus fotos con mis presets. Tu foto nunca sale de tu celular.</p>
+      <button class="btn primary big" id="pickBtn">Elegir foto</button>
+      <p class="dz-msg"></p>
+      <p class="admin-hint" hidden>Modo ajustes activo: elige una foto para ver los controles.</p>
+      <small>JPG, PNG, WEBP o RAW (ARW, CR2, CR3, NEF, DNG, RAF…)</small>
+    </div>
+  </section>
 
-  <main>
-    <section id="dropzone" class="dropzone">
-      <input type="file" id="fileInput" accept="image/*,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.dng,.raf,.orf,.rw2,.pef,.srw,.x3f,.3fr,.iiq,.erf,.kdc,.mrw,.raw,.rwl" hidden />
-      <div class="dz-inner">
-        <div class="dz-icon">⬆</div>
-        <p><strong>Arrastra tu foto aquí</strong> o</p>
-        <button class="btn" id="pickBtn">Seleccionar foto</button>
-        <p class="dz-msg"></p>
-        <p class="admin-hint" hidden>Modo ajustes activo: sube una foto para ver los controles.</p>
-        <small>JPG, PNG, WEBP o RAW de cámara (ARW, CR2, CR3, NEF, DNG, RAF, ORF, RW2…)</small>
+  <!-- ===== Editor ===== -->
+  <section id="editor" class="editor" hidden>
+    <div class="backdrop" id="backdrop"></div>
+
+    <div class="stage" id="stage">
+      <div class="frame" id="frame">
+        <canvas id="editedCanvas"></canvas>
+        <canvas id="originalCanvas" class="original"></canvas>
+        <span class="orig-tag">Original</span>
       </div>
-    </section>
-
-    <section id="editor" class="editor" hidden>
-      <div class="stage-wrap">
-        <div class="stage" id="stage">
-          <canvas id="editedCanvas"></canvas>
-          <canvas id="originalCanvas" class="original"></canvas>
-          <div class="divider" id="divider"><span>⇆</span></div>
-          <span class="tag tag-l">Antes</span><span class="tag tag-r">Después</span>
+      <div class="crop-stage" id="cropStage" hidden>
+        <canvas id="cropCanvas"></canvas>
+        <div class="crop-box" id="cropBox">
+          <i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i>
         </div>
-        <input type="range" id="compare" min="0" max="100" value="0" aria-label="Comparar antes y después" />
+      </div>
+    </div>
 
-        <!-- Recorte -->
-        <div class="crop-tools">
-          <button type="button" class="btn" id="cropBtn">✂ Recortar</button>
-        </div>
-        <div class="crop-ui" id="cropUI" hidden>
-          <div class="crop-stage" id="cropStage">
-            <canvas id="cropCanvas"></canvas>
-            <div class="crop-box" id="cropBox">
-              <i data-h="nw"></i><i data-h="ne"></i><i data-h="sw"></i><i data-h="se"></i>
-            </div>
-          </div>
-          <div class="seg crop-ratios" id="cropRatios">
-            <button type="button" class="seg-btn active" data-r="free">Libre</button>
-            <button type="button" class="seg-btn" data-r="orig">Original</button>
-            <button type="button" class="seg-btn" data-r="1">1:1</button>
-            <button type="button" class="seg-btn" data-r="0.8">4:5</button>
-            <button type="button" class="seg-btn" data-r="0.5625">9:16</button>
-            <button type="button" class="seg-btn" data-r="1.7778">16:9</button>
+    <header class="topbar">
+      <button class="ic" id="newBtn" aria-label="Elegir otra foto">‹</button>
+      <div class="top-mid">
+        <button class="ic" id="undoBtn" aria-label="Deshacer" disabled>↶</button>
+        <button class="ic" id="holdBtn" aria-label="Mantén presionado para ver el original">◐</button>
+      </div>
+      <button class="dl" id="downloadBtn">Descargar</button>
+    </header>
+    <p class="toast" id="hint">Mantén presionada la foto para ver el original</p>
+    <p class="status" id="status" role="status"></p>
+
+    <div class="dock" id="dock">
+      <div class="sheet">
+        <div class="grab"></div>
+
+        <!-- Presets -->
+        <section class="pane" data-pane="presets">
+          <div class="tabs" id="catTabs"></div>
+          <div class="presets" id="presetList"></div>
+          <label class="int">
+            <span>Intensidad</span>
+            <input type="range" id="intensity" min="0" max="100" value="100" />
+            <output id="intensityOut">100</output>
+          </label>
+        </section>
+
+        <!-- Ajustes -->
+        <section class="pane" data-pane="ajustes" hidden>
+          <div class="tabs" id="adjTabs"></div>
+          <div class="val"><span id="adjName">Exposición</span><b id="adjVal">0</b></div>
+          <input type="range" class="ruler" id="adjRuler" aria-label="Valor del ajuste" />
+          <div class="chips" id="adjChips"></div>
+          <button type="button" class="link" id="adjReset">Restablecer ajustes</button>
+        </section>
+
+        <!-- Recortar -->
+        <section class="pane" data-pane="recortar" hidden>
+          <div class="ratios" id="cropRatios">
+            <button type="button" class="ratio active" data-r="free"><i class="r-free"></i>Libre</button>
+            <button type="button" class="ratio" data-r="orig"><i class="r-orig"></i>Original</button>
+            <button type="button" class="ratio" data-r="1"><i style="aspect-ratio:1"></i>1:1</button>
+            <button type="button" class="ratio" data-r="0.8"><i style="aspect-ratio:4/5"></i>4:5</button>
+            <button type="button" class="ratio" data-r="0.5625"><i style="aspect-ratio:9/16"></i>9:16</button>
+            <button type="button" class="ratio" data-r="1.7778"><i style="aspect-ratio:16/9"></i>16:9</button>
           </div>
           <div class="crop-actions">
             <button type="button" class="btn ghost" id="cropReset">Quitar recorte</button>
-            <button type="button" class="btn ghost" id="cropCancel">Cancelar</button>
             <button type="button" class="btn primary" id="cropApply">Aplicar</button>
           </div>
-        </div>
+        </section>
+
+        <!-- Efectos -->
+        <section class="pane" data-pane="efectos" hidden>
+          <div class="chips fx-chips">
+            <button type="button" class="chip" id="glOn" aria-pressed="false"><span>✦</span>Resplandor</button>
+            <button type="button" class="chip" id="rbOn" aria-pressed="false"><span>◎</span>Radial Blur</button>
+          </div>
+          <p class="fx-empty" id="fxEmpty">Toca un efecto para activarlo.</p>
+          <div id="glBody" hidden>
+            <div class="val"><span>Resplandor · cantidad</span><b id="glAmtOut">80</b></div>
+            <input type="range" class="ruler" id="glAmt" min="1" max="100" value="80" />
+          </div>
+          <div id="rbBody" hidden>
+            <div class="tabs center" id="rbModes">
+              <button type="button" class="tab active" data-mode="echo">Cortado</button>
+              <button type="button" class="tab" data-mode="spin">Giro suave</button>
+              <button type="button" class="tab" data-mode="zoom">Zoom</button>
+            </div>
+            <div class="val"><span>Cantidad</span><b id="rbAmtOut">60</b></div>
+            <input type="range" class="ruler" id="rbAmt" min="1" max="100" value="60" />
+            <label class="mini"><span>Zona nítida del centro</span><input type="range" id="rbSize" min="0" max="100" value="40" /><output id="rbSizeOut">40</output></label>
+          </div>
+        </section>
+
+        <!-- Panel privado (#admin) -->
+        <section class="pane panel" data-pane="admin" hidden></section>
       </div>
 
-      <aside class="panel">
-        <h2>Presets</h2>
-        <div class="presets" id="presetList"></div>
-
-        <label class="field">
-          <span>Intensidad <output id="intensityOut">100%</output></span>
-          <input type="range" id="intensity" min="0" max="100" value="100" />
-        </label>
-
-        <details class="adj" id="adj">
-          <summary>Ajustes <button type="button" class="adj-reset" id="adjReset">Restablecer</button></summary>
-          <div id="adjGroups"></div>
-        </details>
-
-        <div class="fx">
-          <label class="fx-toggle">
-            <input type="checkbox" id="glOn" />
-            <span>Resplandor de luces</span>
-          </label>
-          <div class="fx-body" id="glBody" hidden>
-            <label class="field small"><span>Cantidad <output id="glAmtOut">80</output></span>
-              <input type="range" id="glAmt" min="1" max="100" value="80" /></label>
-          </div>
-        </div>
-
-        <div class="fx">
-          <label class="fx-toggle">
-            <input type="checkbox" id="rbOn" />
-            <span>Radial Blur</span>
-          </label>
-          <div class="fx-body" id="rbBody" hidden>
-            <div class="seg" role="radiogroup" aria-label="Tipo de Radial Blur">
-              <button type="button" class="seg-btn active" data-mode="echo">Cortado</button>
-              <button type="button" class="seg-btn" data-mode="spin">Giro suave</button>
-              <button type="button" class="seg-btn" data-mode="zoom">Zoom</button>
-            </div>
-            <label class="field small"><span>Cantidad <output id="rbAmtOut">60</output></span>
-              <input type="range" id="rbAmt" min="1" max="100" value="60" /></label>
-            <label class="field small"><span>Zona nítida del centro <output id="rbSizeOut">40</output></span>
-              <input type="range" id="rbSize" min="0" max="100" value="40" /></label>
-          </div>
-        </div>
-
-        <div class="actions">
-          <button class="btn primary" id="downloadBtn">Descargar foto</button>
-          <button class="btn ghost" id="newBtn">Subir otra foto</button>
-        </div>
-        <p class="status" id="status"></p>
-      </aside>
-    </section>
-  </main>
+      <nav class="tools" id="tools">
+        <button type="button" class="tool active" data-tool="presets"><span>◫</span>Presets</button>
+        <button type="button" class="tool" data-tool="ajustes"><span>☼</span>Ajustes</button>
+        <button type="button" class="tool" data-tool="recortar"><span>⌗</span>Recortar</button>
+        <button type="button" class="tool" data-tool="efectos"><span>✺</span>Efectos</button>
+        <button type="button" class="tool tool-admin" data-tool="admin"><span>⚙</span>Admin</button>
+      </nav>
+    </div>
+  </section>
 
   <script src="presets.js"></script>
   <script src="raw.js"></script>
