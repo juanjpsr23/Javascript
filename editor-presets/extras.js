@@ -184,7 +184,7 @@
     draw(1.14, S * 0.035, S * 0.045, 0.5, "screen");         // resplandor más amplio
     g.save(); g.filter = `blur(${S * 0.012}px)`; g.fillStyle = "rgba(6,6,8,.6)";   // franja oscura entre bola y eco
     g.beginPath(); g.ellipse(cx, cy + S * 0.012, Rr * 1.02, Rr * 1.02, 0, 0, 7); g.fill(); g.restore();
-    draw(1.0, 0, S * 0.0015, 1);                             // la bola nítida
+    g.drawImage(B, 0, 0);                                    // la bola nítida (sin desenfoque)
     // 3) grano por todo, más fuerte en lo oscuro; viñeta general
     const o = g.getImageData(0, 0, w, h).data;
     let seed = 7; const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);

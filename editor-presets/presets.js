@@ -139,7 +139,7 @@ window.PRESETS = [
       "Exposure2012": 0.05, "Contrast2012": 30,
       "Highlights2012": -30, "Shadows2012": -15,
       "Whites2012": 15, "Blacks2012": -10,
-      "Texture": -10, "Clarity2012": -8, "Dehaze": 10,
+      "Texture": 0, "Clarity2012": 0, "Dehaze": 10,
       "Vibrance": 15, "Saturation": -5,
       "ToneCurve": [[0, 14], [50, 34], [128, 128], [200, 214], [255, 246]],
       "SplitToningShadowHue": 215, "SplitToningShadowSaturation": 25,
