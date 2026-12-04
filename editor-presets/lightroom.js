@@ -334,12 +334,34 @@
    *  amount 0…100  fuerza · range 0…100 cuántas luces brillan · spread 0…100 tamaño del halo
    *  warmth -100…100 color del halo (negativo = frío/azul, positivo = cálido)
    */
-  function glowLights(imageData, { amount = 80, range = 34, spread = 40, warmth = -49 } = {}) {
+  function glowLights(imageData, { amount = 80, range = 34, spread = 40, warmth = -49, mode = "normal" } = {}) {
     const { width: w, height: h, data } = imageData, N = w * h, long = Math.max(w, h);
     const L = new Float32Array(N), thr = 1 - 0.5 * (range / 100) - 0.15;
     for (let p = 0, i = 0; p < N; p++, i += 4)
       L[p] = smooth(thr, 1, (0.2126 * data[i] + 0.7152 * data[i + 1] + 0.0722 * data[i + 2]) / 255);
-    const glow = bigBlur(L, w, h, long * (0.015 + 0.05 * spread / 100));
+    let glow;
+    if (mode === "barrido" || mode === "interno") {
+      // máscara reducida (1/4) para que las estelas sean rápidas
+      const f = 4, sw = Math.ceil(w / f), sh = Math.ceil(h / f), S = new Float32Array(sw * sh);
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const q = ((y / f) | 0) * sw + ((x / f) | 0); if (L[y * w + x] > S[q]) S[q] = L[y * w + x]; }
+      const T = new Float32Array(sw * sh);
+      if (mode === "barrido") {
+        // estela hacia un lado (barrido horizontal a la derecha con caída exponencial)
+        const len = sw * (0.12 + 0.35 * spread / 100), dec = Math.exp(-1 / len);
+        for (let y = 0; y < sh; y++) { let a = 0; for (let x = 0; x < sw; x++) { const q = y * sw + x; a = Math.max(S[q], a * dec); T[q] = a; } }
+      } else {
+        // estelas que se internan hacia el centro (zoom hacia dentro)
+        const cx = sw / 2, cy = sh / 2, n = 24, reach = 0.25 + 0.6 * spread / 100;
+        for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) {
+          let a = 0;
+          for (let j = 0; j < n; j++) { const t = 1 + reach * j / n, sx = Math.round(cx + (x - cx) * t), sy = Math.round(cy + (y - cy) * t);
+            if (sx < 0 || sy < 0 || sx >= sw || sy >= sh) break; a += S[sy * sw + sx] * (1 - j / n); }
+          T[y * sw + x] = a / (n * 0.35);
+        }
+      }
+      const B = bigBlur(T, sw, sh, sw * 0.006 + 1);
+      glow = (x, y) => Math.min(1.5, B(x / f, y / f));
+    } else glow = bigBlur(L, w, h, long * (0.015 + 0.05 * spread / 100));
     const k = (amount / 100) * 1.4, gw = warmth / 100, col = [1 + 0.25 * gw, 1, 1 - 0.25 * gw];
     for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
       const gv = glow(x, y) * k; if (gv < 0.002) continue;

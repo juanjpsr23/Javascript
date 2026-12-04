@@ -240,11 +240,6 @@
 
   // =================== TEXTURAS 4K (superpuestas) ===================
   const TEX = {
-    polvo: { label: "Polvo y rayones", file: "textures/polvo-rayones.jpg", mode: "screen", amount: 70, norot: true },
-    leak: { label: "Fuga de luz", file: "textures/fuga-de-luz.jpg", mode: "screen", amount: 70 },
-    grano: { label: "Grano 35mm", file: "textures/grano-35mm.jpg", mode: "overlay", amount: 60 },
-    papel: { label: "Papel escaneado", file: "textures/papel-escaneo.jpg", mode: "overlay", amount: 70 },
-    prisma: { label: "Prisma", file: "textures/prisma.jpg", mode: "screen", amount: 70 },
     l_cristal: { label: "Cristal", file: "textures/light-cristal.jpg", mode: "screen", amount: 80, pack: "lights" },
     l_arcoiris: { label: "Arcoíris", file: "textures/light-arcoiris.jpg", mode: "screen", amount: 80, pack: "lights" },
     l_azul: { label: "Azul", file: "textures/light-azul.jpg", mode: "screen", amount: 80, pack: "lights" },
@@ -252,7 +247,6 @@
     t_rayado: { label: "Rayado", file: "textures/tex-rayado.jpg", mode: "screen", amount: 70 },
     t_granoluz: { label: "Grano de luz", file: "textures/tex-grano-luz.jpg", mode: "screen", amount: 45 },
     t_papel: { label: "Papel", file: "textures/tex-papel.jpg", mode: "multiply", amount: 80 },
-    marco: { label: "Marco de película", file: "textures/marco-pelicula.jpg", mode: "multiply", amount: 100 },
   };
   const texCache = {};
   const loadTex = (k) => texCache[k] || (texCache[k] = new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = TEX[k].file + "?v=1"; }));
@@ -283,8 +277,8 @@
   fxTabs.innerHTML = '<button type="button" class="tab active" data-v="fx">Efectos</button><button type="button" class="tab" data-v="tex">Texturas</button>';
   const texRow = document.createElement("div"); texRow.className = "tex-grid"; texRow.hidden = true;
   const TEX_GROUPS = [["luces", "Luces"], ["ruido", "Ruido y grano"], ["desgaste", "Desgaste y papel"]];
-  const groupOf = (k) => ({ leak: "luces", prisma: "luces", l_cristal: "luces", l_arcoiris: "luces", l_azul: "luces", l_pelicula: "luces",
-    grano: "ruido", t_granoluz: "ruido" }[k] || "desgaste");
+  const groupOf = (k) => ({ l_cristal: "luces", l_arcoiris: "luces", l_azul: "luces", l_pelicula: "luces",
+    t_granoluz: "ruido" }[k] || "desgaste");
   const subTabs = document.createElement("div"); subTabs.className = "tabs center tex-sub";
   const groups = {};
   TEX_GROUPS.forEach(([g, t], n) => {
