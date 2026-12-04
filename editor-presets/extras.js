@@ -241,6 +241,9 @@
     l_arcoiris: { label: "Light · Arcoíris", file: "textures/light-arcoiris.jpg", mode: "screen", amount: 80, pack: "lights" },
     l_azul: { label: "Light · Azul", file: "textures/light-azul.jpg", mode: "screen", amount: 80, pack: "lights" },
     l_pelicula: { label: "Light · Película", file: "textures/light-pelicula.jpg", mode: "screen", amount: 80, pack: "lights" },
+    t_rayado: { label: "Textura · Rayado", file: "textures/tex-rayado.jpg", mode: "screen", amount: 70 },
+    t_granoluz: { label: "Textura · Grano de luz", file: "textures/tex-grano-luz.jpg", mode: "screen", amount: 45 },
+    t_papel: { label: "Textura · Papel", file: "textures/tex-papel.jpg", mode: "multiply", amount: 80 },
     marco: { label: "Marco de película", file: "textures/marco-pelicula.jpg", mode: "multiply", amount: 100 },
   };
   const texCache = {};
