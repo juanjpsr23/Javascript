@@ -64,6 +64,7 @@
 
   // =================== EFECTOS EXTRA ===================
   const FX = {
+    stars: { label: "Estrellas", amount: 60 },
     halation: { label: "Halación", amount: 60 },
     split: { label: "Dispersión RGB", amount: 40 },
     leak: { label: "Fuga de luz", amount: 50 },
@@ -81,9 +82,74 @@
     }
     return a;
   }
+
+  // ---- Estrellas: cada punto de luz fuerte lanza rayos largos con borde arcoíris (filtro star) ----
+  function starFx(id, k) {
+    const { width: w, height: h, data: d } = id;
+    const mk = (W, H) => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
+    // 1) buscar puntos de luz en una versión pequeña
+    const S = 360 / Math.max(w, h), sw = Math.max(8, Math.round(w * S)), sh = Math.max(8, Math.round(h * S));
+    const full = mk(w, h); full.getContext("2d").putImageData(id, 0, 0);
+    const small = mk(sw, sh), sx = small.getContext("2d", { willReadFrequently: true });
+    sx.drawImage(full, 0, 0, sw, sh);
+    const a = sx.getImageData(0, 0, sw, sh).data, L = new Float32Array(sw * sh);
+    for (let p = 0; p < L.length; p++) L[p] = (a[p * 4] * 0.3 + a[p * 4 + 1] * 0.59 + a[p * 4 + 2] * 0.11) / 255;
+    const thr = 0.86 - 0.08 * k, rad = Math.max(3, Math.round(Math.max(sw, sh) / 26)), cand = [];
+    for (let y = 1; y < sh - 1; y++) for (let x = 1; x < sw - 1; x++) {
+      const v = L[y * sw + x]; if (v < thr) continue;
+      let peak = true;
+      for (let yy = Math.max(0, y - rad); yy <= Math.min(sh - 1, y + rad) && peak; yy++)
+        for (let xx = Math.max(0, x - rad); xx <= Math.min(sw - 1, x + rad); xx++) {
+          const u = L[yy * sw + xx]; if (u > v || (u === v && yy * sw + xx < y * sw + x)) { peak = false; break; } }
+      if (peak) {   // tiene que ser un punto: mucho más brillante que su alrededor
+        let ring = 0; const rr = rad * 1.6;
+        for (let t = 0; t < 8; t++) { const xx = Math.round(x + Math.cos(t * 0.785) * rr), yy = Math.round(y + Math.sin(t * 0.785) * rr);
+          ring += L[Math.min(sh - 1, Math.max(0, yy)) * sw + Math.min(sw - 1, Math.max(0, xx))]; }
+        if (v - ring / 8 < 0.3) peak = false;
+      }
+      if (peak) cand.push({ x: (x + 0.5) / S, y: (y + 0.5) / S, v, c: [a[(y * sw + x) * 4], a[(y * sw + x) * 4 + 1], a[(y * sw + x) * 4 + 2]] });
+    }
+    cand.sort((p, q) => q.v - p.v);
+    const stars = cand.slice(0, Math.round(6 + 20 * k));
+    if (!stars.length) return;
+    // 2) dibujar los rayos
+    const lay = mk(w, h), g = lay.getContext("2d", { willReadFrequently: true });
+    g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter";
+    const diag = Math.hypot(w, h), ang = -0.05, lw = Math.max(1, diag / 1400);
+    const warm = (c, al) => `rgba(${Math.min(255, c[0] + 40)},${Math.min(255, c[1] + 10)},${Math.max(0, c[2] - 30)},${al})`;
+    stars.forEach((s, i) => {
+      const str = Math.min(1, (s.v - thr) / (1 - thr) + 0.25), len = diag * (0.1 + 0.4 * k) * (0.35 + 0.65 * str) * (i < 5 ? 1 : 0.55);
+      for (let r = 0; r < 4; r++) {
+        const t = ang + r * Math.PI / 2, ex = s.x + Math.cos(t) * len, ey = s.y + Math.sin(t) * len;
+        const gr = g.createLinearGradient(s.x, s.y, ex, ey);
+        gr.addColorStop(0, `rgba(255,248,230,${0.85 * str})`);
+        gr.addColorStop(0.1, warm(s.c, 0.6 * str));
+        gr.addColorStop(0.24, `rgba(255,170,90,${0.4 * str})`);     // ámbar
+        gr.addColorStop(0.34, `rgba(140,215,240,${0.32 * str})`);   // cian suave
+        gr.addColorStop(0.42, `rgba(200,140,230,${0.22 * str})`);   // violeta
+        gr.addColorStop(0.58, `rgba(255,140,60,${0.2 * str})`);     // naranja
+        gr.addColorStop(1, "rgba(255,120,40,0)");
+        g.strokeStyle = gr; g.lineCap = "round";
+        g.lineWidth = lw * (1.2 + 2.2 * str); g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(ex, ey); g.stroke();
+      }
+    });
+    // 3) suavizar: copia desenfocada (halo del rayo) + resplandor del punto
+    const soft = mk(w, h), sg = soft.getContext("2d");
+    sg.filter = `blur(${lw * 5}px)`; sg.drawImage(lay, 0, 0);
+    g.filter = `blur(${lw * 0.6}px)`; g.globalAlpha = 1; g.drawImage(lay, 0, 0); g.filter = "none";
+    g.globalAlpha = 1.3 > 1 ? 1 : 1; g.drawImage(soft, 0, 0); g.drawImage(soft, 0, 0); g.globalAlpha = 1;
+    stars.slice(0, 14).forEach((s) => {
+      const r = diag * (0.03 + 0.06 * k), gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
+      gr.addColorStop(0, warm(s.c, 0.55)); gr.addColorStop(0.3, warm(s.c, 0.18)); gr.addColorStop(1, "rgba(0,0,0,0)");
+      g.fillStyle = gr; g.fillRect(s.x - r, s.y - r, r * 2, r * 2);
+    });
+    const o = g.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - o[i + j] / 255);
+  }
   function apply(id, st) {
     const { width: w, height: h, data: d } = id, n = w * h;
     const on = (k) => st[k] && st[k].on, amt = (k) => st[k].amount / 100;
+    if (on("stars")) starFx(id, amt("stars"));
     if (on("halation")) {
       const m = new Float32Array(n);
       for (let p = 0; p < n; p++) { const l = (d[p * 4] * .3 + d[p * 4 + 1] * .6 + d[p * 4 + 2] * .1) / 255; m[p] = Math.max(0, l - 0.72) / 0.28; }
@@ -115,7 +181,7 @@
   const chips = document.querySelector(".fx-chips");
   Object.entries(FX).forEach(([k, f]) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.id = "fx-" + k;
-    b.innerHTML = `<span>${{ halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
+    b.innerHTML = `<span>${{ stars: "✶", halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
     b.onclick = () => {
       const st = app().state; app().remember();
       st.fx2[k] = st.fx2[k] || { on: false, amount: f.amount };

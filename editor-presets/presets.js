@@ -111,5 +111,24 @@ window.PRESETS = [
       "HSLLuminance": [6, 10, 6, 8, 0, 0, 0, 0],
       "WhiteBalance": "Custom"
     }
+  },
+  {
+    "id": "preset-03",
+    "name": "STAGE",
+    "lr": {
+      "Temperature": 5900, "Tint": 8,
+      "Exposure2012": 0.1, "Contrast2012": 22,
+      "Highlights2012": -20, "Shadows2012": 10,
+      "Whites2012": 10, "Blacks2012": 18,
+      "Clarity2012": 12, "Dehaze": -8,
+      "Vibrance": 10, "Saturation": -12,
+      "SplitToningShadowHue": 200, "SplitToningShadowSaturation": 35,
+      "SplitToningHighlightHue": 35, "SplitToningHighlightSaturation": 45,
+      "SplitToningBalance": 10,
+      "HSLSaturation": [0, 10, -10, -30, -20, 0, 0, 0],
+      "GrainAmount": 18, "GrainSize": 25,
+      "PostCropVignetteAmount": -20, "PostCropVignetteMidpoint": 45, "PostCropVignetteFeather": 60,
+      "WhiteBalance": "Custom"
+    }
   }
 ];
