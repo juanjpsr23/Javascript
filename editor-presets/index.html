@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Editor de Fotos · Mis Presets</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="top">
+    <h1>Editor de Presets</h1>
+    <p>Sube tu foto, elige uno de mis presets y descárgala. Tu foto nunca sale de tu dispositivo.</p>
+  </header>
+
+  <main>
+    <section id="dropzone" class="dropzone">
+      <input type="file" id="fileInput" accept="image/*" hidden />
+      <div class="dz-inner">
+        <div class="dz-icon">⬆</div>
+        <p><strong>Arrastra tu foto aquí</strong> o</p>
+        <button class="btn" id="pickBtn">Seleccionar foto</button>
+        <small>JPG, PNG o WEBP</small>
+      </div>
+    </section>
+
+    <section id="editor" class="editor" hidden>
+      <div class="stage-wrap">
+        <div class="stage" id="stage">
+          <canvas id="editedCanvas"></canvas>
+          <canvas id="originalCanvas" class="original"></canvas>
+          <div class="divider" id="divider"><span>⇆</span></div>
+          <span class="tag tag-l">Antes</span><span class="tag tag-r">Después</span>
+        </div>
+        <input type="range" id="compare" min="0" max="100" value="0" aria-label="Comparar antes y después" />
+      </div>
+
+      <aside class="panel">
+        <h2>Presets</h2>
+        <div class="presets" id="presetList"></div>
+
+        <label class="field">
+          <span>Intensidad <output id="intensityOut">100%</output></span>
+          <input type="range" id="intensity" min="0" max="100" value="100" />
+        </label>
+
+        <div class="actions">
+          <button class="btn primary" id="downloadBtn">Descargar foto</button>
+          <button class="btn ghost" id="newBtn">Subir otra foto</button>
+        </div>
+        <p class="status" id="status"></p>
+      </aside>
+    </section>
+  </main>
+
+  <script src="presets.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
