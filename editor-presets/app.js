@@ -176,7 +176,8 @@
       } finally { dz.classList.remove("busy"); showLoading(false); }
       return;
     }
-    if (!file.type.startsWith("image/")) return alert("Ese archivo no es una imagen compatible.");
+    const okType = /^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name);
+    if (!okType) return alert("Solo se pueden abrir fotos JPG, PNG o RAW.");
     const img = new Image();
     img.onload = () => { state.img = img; startEditor(); };
     img.onerror = () => alert("No se pudo abrir la imagen.");
