@@ -274,11 +274,21 @@
   const fxTabs = document.createElement("div"); fxTabs.className = "tabs center fx-tabs";
   fxTabs.innerHTML = '<button type="button" class="tab active" data-v="fx">Efectos</button><button type="button" class="tab" data-v="tex">Texturas</button>';
   const texRow = document.createElement("div"); texRow.className = "tex-grid"; texRow.hidden = true;
+  const TEX_GROUPS = [["luces", "Luces"], ["ruido", "Ruido y grano"], ["desgaste", "Desgaste y papel"]];
+  const groupOf = (k) => ({ leak: "luces", prisma: "luces", l_cristal: "luces", l_arcoiris: "luces", l_azul: "luces", l_pelicula: "luces",
+    grano: "ruido", t_granoluz: "ruido" }[k] || "desgaste");
+  const subTabs = document.createElement("div"); subTabs.className = "tabs center tex-sub";
   const groups = {};
-  [["base", "Clásicas"], ["lights", "Lights"], ["tex", "Texturas"]].forEach(([g, t]) => {
-    const h = document.createElement("p"); h.className = "tex-title"; h.textContent = t;
-    const row = document.createElement("div"); row.className = "tex-row"; texRow.append(h, row); groups[g] = row;
+  TEX_GROUPS.forEach(([g, t], n) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "tab" + (n ? "" : " active"); b.textContent = t; b.dataset.g = g;
+    subTabs.appendChild(b);
+    const row = document.createElement("div"); row.className = "tex-row"; row.hidden = !!n; groups[g] = row;
   });
+  texRow.append(subTabs, ...Object.values(groups));
+  subTabs.querySelectorAll(".tab").forEach((b) => (b.onclick = () => {
+    subTabs.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
+    Object.entries(groups).forEach(([g, r]) => (r.hidden = g !== b.dataset.g));
+  }));
   chips.before(fxTabs); chips.after(texRow);
   fxTabs.querySelectorAll(".tab").forEach((t) => (t.onclick = () => {
     fxTabs.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
@@ -296,7 +306,7 @@
       else { st.fx2[k].on = true; app().fxSelect(k); }
       app().updatePreview();
     };
-    if (k.startsWith("tex_")) { const tk = k.slice(4); groups[TEX[tk].pack === "lights" ? "lights" : tk.startsWith("t_") ? "tex" : "base"].appendChild(b); }
+    if (k.startsWith("tex_")) groups[groupOf(k.slice(4))].appendChild(b);
     else chips.appendChild(b);
   });
   $("sfAmt").addEventListener("input", (e) => {
