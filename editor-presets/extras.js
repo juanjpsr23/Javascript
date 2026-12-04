@@ -1,0 +1,214 @@
+/*
+ * Extras: curvas, efectos adicionales, inicio con galería y sección de creadores.
+ */
+(function () {
+  "use strict";
+  const $ = (id) => document.getElementById(id);
+  const app = () => window.EditorApp;
+  let previewT;
+  const refresh = () => { clearTimeout(previewT); previewT = setTimeout(() => app().updatePreview(), 120); };
+
+  // =================== CURVAS ===================
+  const ID = () => [[0, 0], [255, 255]];
+  let ch = "m", drag = -1;
+  const COLORS = { m: "#f2f2f2", r: "#ff5a5a", g: "#5aff8a", b: "#5aa8ff" };
+  const cv = $("curveCanvas"), cx = cv.getContext("2d");
+  const pts = () => { const st = app().state; st.curve = st.curve || { m: ID(), r: ID(), g: ID(), b: ID() }; return st.curve[ch]; };
+  const isId = (p) => p.length === 2 && p[0][0] === 0 && p[0][1] === 0 && p[1][0] === 255 && p[1][1] === 255;
+  function draw() {
+    const W = cv.clientWidth || 300, H = cv.clientHeight || 220, dpr = devicePixelRatio || 1;
+    cv.width = W * dpr; cv.height = H * dpr; cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    cx.clearRect(0, 0, W, H);
+    cx.strokeStyle = "rgba(255,255,255,.12)"; cx.lineWidth = 1;
+    for (let i = 1; i < 4; i++) { cx.beginPath(); cx.moveTo(W * i / 4, 0); cx.lineTo(W * i / 4, H); cx.moveTo(0, H * i / 4); cx.lineTo(W, H * i / 4); cx.stroke(); }
+    cx.beginPath(); cx.moveTo(0, H); cx.lineTo(W, 0); cx.strokeStyle = "rgba(255,255,255,.18)"; cx.stroke();
+    const p = pts(), t = window.Lightroom.curveTable(p);
+    cx.beginPath();
+    for (let i = 0; i < 256; i++) { const x = i / 255 * W, y = H - t[i] * H; i ? cx.lineTo(x, y) : cx.moveTo(x, y); }
+    cx.strokeStyle = COLORS[ch]; cx.lineWidth = 2; cx.stroke();
+    p.forEach(([x, y], i) => { cx.beginPath(); cx.arc(x / 255 * W, H - y / 255 * H, i === drag ? 8 : 6, 0, 7); cx.fillStyle = COLORS[ch]; cx.fill(); });
+    document.querySelectorAll("#curveCh .tab").forEach((b) => b.classList.toggle("active", b.dataset.ch === ch));
+  }
+  const toPt = (e) => { const r = cv.getBoundingClientRect();
+    return [Math.max(0, Math.min(255, (e.clientX - r.left) / r.width * 255)), Math.max(0, Math.min(255, (1 - (e.clientY - r.top) / r.height) * 255))]; };
+  let lastTap = 0;
+  cv.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); cv.setPointerCapture(e.pointerId); app().remember();
+    const p = pts(), [x, y] = toPt(e), r = cv.getBoundingClientRect(), k = 255 / r.width;
+    drag = p.findIndex(([px, py]) => Math.hypot(px - x, (py - y) * r.width / r.height) < 22 * k);
+    if (drag > 0 && drag < p.length - 1 && Date.now() - lastTap < 300) { p.splice(drag, 1); drag = -1; draw(); refresh(); return; }
+    lastTap = Date.now();
+    if (drag < 0) { p.push([x, y]); p.sort((a, b) => a[0] - b[0]); drag = p.findIndex((q) => q[0] === x); }
+    draw(); refresh();
+  });
+  cv.addEventListener("pointermove", (e) => {
+    if (drag < 0) return;
+    const p = pts(); let [x, y] = toPt(e);
+    if (drag === 0) x = Math.min(x, p[1][0] - 4); else if (drag === p.length - 1) x = Math.max(x, p[drag - 1][0] + 4);
+    else x = Math.max(p[drag - 1][0] + 4, Math.min(p[drag + 1][0] - 4, x));
+    p[drag] = [Math.round(x), Math.round(y)]; draw(); refresh();
+  });
+  const end = () => { drag = -1; draw(); };
+  cv.addEventListener("pointerup", end); cv.addEventListener("pointercancel", end);
+  document.querySelectorAll("#curveCh .tab").forEach((b) => (b.onclick = () => { ch = b.dataset.ch; draw(); }));
+  $("curveReset").onclick = () => { app().remember(); app().state.curve = null; draw(); refresh(); };
+  window.Curves = {
+    draw: () => requestAnimationFrame(draw),
+    toLR(c) {
+      const o = {}; let any = false;
+      for (const [k, key] of [["m", "ToneCurve"], ["r", "ToneCurveRed"], ["g", "ToneCurveGreen"], ["b", "ToneCurveBlue"]])
+        if (c[k] && !isId(c[k])) { o[key] = c[k].map((q) => q.slice()); any = true; }
+      return any ? o : null;
+    },
+  };
+
+  // =================== EFECTOS EXTRA ===================
+  const FX = {
+    halation: { label: "Halación", amount: 60 },
+    split: { label: "Dispersión RGB", amount: 40 },
+    leak: { label: "Fuga de luz", amount: 50 },
+    fade: { label: "Mate", amount: 40 },
+  };
+  function blur(src, w, h, r) {   // desenfoque de caja (3 pasadas)
+    let a = src, b = new Float32Array(a.length);
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < h; y++) { let s = 0; const o = y * w;
+        for (let x = -r; x <= r; x++) s += a[o + Math.min(w - 1, Math.max(0, x))];
+        for (let x = 0; x < w; x++) { b[o + x] = s / (2 * r + 1); s += a[o + Math.min(w - 1, x + r + 1)] - a[o + Math.max(0, x - r)]; } }
+      for (let x = 0; x < w; x++) { let s = 0;
+        for (let y = -r; y <= r; y++) s += b[Math.min(h - 1, Math.max(0, y)) * w + x];
+        for (let y = 0; y < h; y++) { a[y * w + x] = s / (2 * r + 1); s += b[Math.min(h - 1, y + r + 1) * w + x] - b[Math.max(0, y - r) * w + x]; } }
+    }
+    return a;
+  }
+  function apply(id, st) {
+    const { width: w, height: h, data: d } = id, n = w * h;
+    const on = (k) => st[k] && st[k].on, amt = (k) => st[k].amount / 100;
+    if (on("halation")) {
+      const m = new Float32Array(n);
+      for (let p = 0; p < n; p++) { const l = (d[p * 4] * .3 + d[p * 4 + 1] * .6 + d[p * 4 + 2] * .1) / 255; m[p] = Math.max(0, l - 0.72) / 0.28; }
+      blur(m, w, h, Math.max(2, Math.round(Math.max(w, h) * 0.008)));
+      const k = amt("halation") * 255;
+      for (let p = 0; p < n; p++) { d[p * 4] += m[p] * k * 1.1; d[p * 4 + 1] += m[p] * k * 0.35; d[p * 4 + 2] += m[p] * k * 0.12; }
+    }
+    if (on("split")) {
+      const s = Math.max(1, Math.round(amt("split") * Math.max(w, h) * 0.008)), src = d.slice();
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4;
+        d[i] = src[(y * w + Math.min(w - 1, x + s)) * 4];
+        d[i + 2] = src[(y * w + Math.max(0, x - s)) * 4 + 2];
+      }
+    }
+    if (on("leak")) {
+      const k = amt("leak"), R = Math.hypot(w, h) * 0.75;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+        const i = (y * w + x) * 4, t = Math.max(0, 1 - Math.hypot(x - w * 0.05, y - h * 0.08) / R) ** 2 * k;
+        const c = [255, 120, 40];
+        for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - t * c[j] / 255);
+      }
+    }
+    if (on("fade")) {
+      const k = amt("fade");
+      for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 * k * 0.13 + d[i + j] * (1 - k * 0.2);
+    }
+  }
+  const chips = document.querySelector(".fx-chips");
+  Object.entries(FX).forEach(([k, f]) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.id = "fx-" + k;
+    b.innerHTML = `<span>${{ halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
+    b.onclick = () => {
+      const st = app().state; app().remember();
+      st.fx2[k] = st.fx2[k] || { on: false, amount: f.amount };
+      const sel = document.querySelector(".fx-chips .chip.sel");
+      if (st.fx2[k].on && sel === b) { st.fx2[k].on = false; app().fxSelect(null); }
+      else { st.fx2[k].on = true; app().fxSelect(k); }
+      app().updatePreview();
+    };
+    chips.appendChild(b);
+  });
+  $("sfAmt").addEventListener("input", (e) => {
+    const k = $("sfBody").dataset.k, st = app().state; if (!k) return;
+    app().remember(); st.fx2[k].amount = +e.target.value; $("sfAmtOut").textContent = e.target.value; refresh();
+  });
+  window.MoreFx = {
+    apply,
+    render(sel) {   // devuelve true si muestra su panel
+      const st = app() ? app().state.fx2 : {};
+      Object.keys(FX).forEach((k) => { const b = $("fx-" + k); if (!b) return;
+        b.classList.toggle("on", !!(st[k] && st[k].on)); b.classList.toggle("sel", sel === k); });
+      const show = !!(FX[sel] && st[sel] && st[sel].on);
+      $("sfBody").hidden = !show;
+      if (show) { $("sfBody").dataset.k = sel; $("sfName").textContent = FX[sel].label + " · cantidad";
+        $("sfAmt").value = st[sel].amount; $("sfAmtOut").textContent = st[sel].amount; window.fillSlider($("sfAmt")); }
+      return show;
+    },
+  };
+
+  // =================== INICIO: GALERÍA ===================
+  const gal = [];
+  const grid = $("galGrid");
+  $("linkGallery").onclick = () => { $("galleryInput").value = ""; $("galleryInput").click(); };
+  $("galleryInput").onchange = () => {
+    [...$("galleryInput").files].forEach((f) => {
+      gal.unshift(f);
+      const b = document.createElement("button"); b.type = "button"; b.className = "gal-item";
+      if (/^image\/(jpeg|png|webp)$/.test(f.type)) { const im = new Image(); im.src = URL.createObjectURL(f); im.loading = "lazy"; im.alt = ""; b.appendChild(im); }
+      else { b.classList.add("raw"); b.innerHTML = `<span>RAW</span><small>${f.name}</small>`; }
+      b.onclick = () => app().loadFile(f);
+      grid.prepend(b);
+    });
+    $("galEmpty").hidden = gal.length > 0;
+    $("galCount").textContent = gal.length ? `${gal.length} foto${gal.length > 1 ? "s" : ""}` : "";
+  };
+  document.querySelectorAll(".home-tabs button").forEach((t) => (t.onclick = () => showView(t.dataset.h)));
+  function showView(v) {
+    document.querySelectorAll(".home-tabs button").forEach((t) => t.classList.toggle("active", t.dataset.h === v));
+    document.querySelectorAll(".home-view").forEach((s) => (s.hidden = s.dataset.view !== v));
+    $("creatorPage").hidden = true;
+    $("dropzone").scrollTop = 0;
+  }
+
+  // =================== CREADORES (maqueta) ===================
+  const CREATORS = [
+    { id: "jayp", name: "JayP", role: "Eventos, DJs y vida nocturna", owned: true, c: ["#c6ff3d", "#1d2a00"],
+      presets: () => window.PRESETS.map((p) => p.name), luts: [], fx: ["Radial Blur cortado", "Resplandor"] },
+    { id: "nocturna", name: "Nocturna Studio", role: "Conciertos y backstage", price: 19, c: ["#7a5cff", "#120a33"],
+      presets: () => ["Neón", "Backstage", "Humo azul", "Strobe", "After", "Tarima"], luts: ["NOC-01", "NOC-02", "NOC-03"], fx: ["Halación", "Dispersión RGB"] },
+    { id: "valeria", name: "Valeria Ríos", role: "Retrato y moda", price: 24, c: ["#ff7a8a", "#3a0d14"],
+      presets: () => ["Piel dorada", "Editorial", "Rosa suave", "Estudio", "Film 400"], luts: ["VR Portrait"], fx: ["Mate"] },
+    { id: "kai", name: "Kai Mendoza", role: "Calle y viajes", price: 15, c: ["#3dd6ff", "#04202a"],
+      presets: () => ["Ciudad", "Tokio", "Lluvia", "Concreto"], luts: ["KM Street", "KM Teal"], fx: ["Fuga de luz"] },
+    { id: "lumen", name: "Lumen Collective", role: "Look de cine", price: 29, c: ["#ffb03d", "#2a1600"],
+      presets: () => ["Anamórfico", "Teal & Orange", "Kodak 2383", "Noir", "Desierto", "Hora azul", "Polar"], luts: ["LC 2383", "LC Bleach", "LC Night"], fx: ["Halación", "Grano 35mm"] },
+  ];
+  const initials = (n) => n.split(" ").map((w) => w[0]).slice(0, 2).join("");
+  const cover = (c) => `background:radial-gradient(120% 120% at 20% 0%, ${c[0]}, ${c[1]} 70%)`;
+  const list = $("creators");
+  CREATORS.forEach((cr) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "creator";
+    const n = cr.presets().length;
+    b.innerHTML = `<div class="cr-cover" style="${cover(cr.c)}"><span class="cr-av">${initials(cr.name)}</span></div>
+      <div class="cr-info"><b>${cr.name}</b><small>${cr.role}</small><small>${n} presets · ${cr.luts.length} LUTs · ${cr.fx.length} efectos</small></div>
+      <span class="cr-price ${cr.owned ? "owned" : ""}">${cr.owned ? "Tuyo" : "🔒 $" + cr.price}</span>`;
+    b.onclick = () => openCreator(cr);
+    list.appendChild(b);
+  });
+  function openCreator(cr) {
+    const pg = $("creatorPage"), locked = !cr.owned;
+    const tiles = (arr, kind) => arr.map((name, i) => `<div class="tile ${locked ? "locked" : ""}" style="${cover([cr.c[0] + (i % 2 ? "cc" : ""), cr.c[1]])}"><span>${name}</span>${locked ? "<i>🔒</i>" : ""}<em>${kind}</em></div>`).join("");
+    pg.innerHTML = `<button class="ic cp-back" type="button" aria-label="Volver">‹</button>
+      <div class="cp-banner" style="${cover(cr.c)}"><span class="cr-av big">${initials(cr.name)}</span></div>
+      <h2>${cr.name}</h2><p class="cp-role">${cr.role}</p>
+      <button class="btn primary cp-cta" type="button">${locked ? `Desbloquear todo · $${cr.price}` : "Editar con sus presets"}</button>
+      <h3>Presets</h3><div class="tiles">${tiles(cr.presets(), "Preset")}</div>
+      ${cr.luts.length ? `<h3>LUTs</h3><div class="tiles">${tiles(cr.luts, "LUT")}</div>` : ""}
+      <h3>Efectos</h3><div class="tiles">${tiles(cr.fx, "Efecto")}</div>`;
+    pg.querySelector(".cp-back").onclick = () => showView("creadores");
+    pg.querySelector(".cp-cta").onclick = () => {
+      if (locked) { const m = pg.querySelector(".cp-cta"); m.textContent = "Pagos próximamente"; m.disabled = true; }
+      else { showView("galeria"); if (!gal.length) $("linkGallery").click(); }
+    };
+    document.querySelectorAll(".home-view").forEach((s) => (s.hidden = true));
+    pg.hidden = false; $("dropzone").scrollTop = 0;
+  }
+})();

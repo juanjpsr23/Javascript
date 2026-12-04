@@ -4,22 +4,46 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
-  <title>JP Room</title>
-  <link rel="stylesheet" href="styles.css?v=7" />
+  <title>Edita tus fotos como un pro</title>
+  <link rel="stylesheet" href="styles.css?v=8" />
 </head>
 <body>
-  <!-- ===== Pantalla inicial ===== -->
-  <section id="dropzone" class="dropzone">
+  <!-- ===== Inicio: galería y creadores ===== -->
+  <section id="dropzone" class="dropzone home">
     <input type="file" id="fileInput" accept=".jpg,.jpeg,.png,image/jpeg,image/png,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.dng,.raf,.orf,.rw2,.pef,.srw,.x3f,.3fr,.iiq,.erf,.kdc,.mrw,.raw,.rwl" hidden />
-    <div class="dz-inner">
-      <img class="logo" src="logo.png" alt="JayP" width="900" height="533" />
-      <h1 class="dz-tag">Edita tus fotos<br>como un pro</h1>
-      <p class="dz-sub">Edita tus fotos con mis presets y efectos.</p>
-      <button class="btn primary big" id="pickBtn">Elige tu foto</button>
-      <p class="dz-msg"></p>
-      <p class="admin-hint" hidden>Modo ajustes activo: elige una foto para ver los controles.</p>
-      <small>JPG, PNG o RAW</small>
+    <input type="file" id="galleryInput" multiple accept=".jpg,.jpeg,.png,image/jpeg,image/png,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.dng,.raf,.orf,.rw2,.pef,.srw,.x3f,.3fr,.iiq,.erf,.kdc,.mrw,.raw,.rwl" hidden />
+    <header class="home-top">
+      <img class="logo-sm" src="logo.png" alt="JayP" />
+      <nav class="home-tabs">
+        <button type="button" class="active" data-h="galeria">Galería</button>
+        <button type="button" data-h="creadores">Creadores</button>
+      </nav>
+    </header>
+
+    <div class="home-view" data-view="galeria">
+      <div class="hero">
+        <h1 class="dz-tag">Edita tus fotos<br>como un pro</h1>
+        <p class="dz-sub">Edita de cero como en Lightroom o usa presets de los mejores creadores.</p>
+        <div class="gal-actions">
+          <button class="btn primary" id="linkGallery" type="button">Vincular galería</button>
+          <button class="btn ghost" id="pickBtn" type="button">Una foto</button>
+        </div>
+        <p class="dz-msg"></p>
+        <p class="admin-hint" hidden>Modo ajustes activo: elige una foto para ver los controles.</p>
+      </div>
+      <div class="gal-head"><b>Tu galería</b><small id="galCount"></small></div>
+      <div class="gal-grid" id="galGrid"></div>
+      <p class="gal-empty" id="galEmpty">Toca <b>Vincular galería</b> y elige las fotos que quieras tener aquí. JPG, PNG o RAW.</p>
     </div>
+
+    <div class="home-view" data-view="creadores" hidden>
+      <h2 class="h-title">Creadores</h2>
+      <p class="dz-sub">Desbloquea los presets, LUTs y efectos de fotógrafos top y úsalos directo en tus fotos.</p>
+      <div class="creators" id="creators"></div>
+      <p class="demo-note">Creadores de ejemplo · la compra aún no está activa.</p>
+    </div>
+
+    <div class="creator-page" id="creatorPage" hidden></div>
   </section>
 
   <!-- ===== Editor ===== -->
@@ -72,6 +96,17 @@
           <div class="val"><span id="adjName">Exposición</span><b id="adjVal">0</b></div>
           <input type="range" id="adjRuler" aria-label="Valor del ajuste" />
           <div class="chips" id="adjChips"></div>
+          <div id="curveBox" hidden>
+            <div class="tabs center" id="curveCh">
+              <button type="button" class="tab active" data-ch="m">RGB</button>
+              <button type="button" class="tab" data-ch="r">Rojo</button>
+              <button type="button" class="tab" data-ch="g">Verde</button>
+              <button type="button" class="tab" data-ch="b">Azul</button>
+            </div>
+            <canvas id="curveCanvas"></canvas>
+            <button type="button" class="link" id="curveReset">Restablecer curva</button>
+            <p class="fx-empty">Toca para añadir un punto y arrástralo. Doble toque en un punto para quitarlo.</p>
+          </div>
           <button type="button" class="link" id="adjReset">Restablecer ajustes</button>
         </section>
 
@@ -112,6 +147,10 @@
             <input type="range" id="rbAmt" min="1" max="100" value="60" />
             <label class="mini"><span>Zona nítida del centro</span><input type="range" id="rbSize" min="0" max="100" value="40" /><output id="rbSizeOut">40</output></label>
           </div>
+          <div id="sfBody" hidden>
+            <div class="val"><span id="sfName">Cantidad</span><b id="sfAmtOut">50</b></div>
+            <input type="range" id="sfAmt" min="1" max="100" value="50" />
+          </div>
         </section>
 
         <!-- Panel privado (#admin) -->
@@ -128,10 +167,11 @@
     </div>
   </section>
 
-  <script src="presets.js?v=7"></script>
-  <script src="raw.js?v=7"></script>
-  <script src="lightroom.js?v=7"></script>
-  <script src="app.js?v=7"></script>
-  <script src="admin.js?v=7"></script>
+  <script src="presets.js?v=8"></script>
+  <script src="raw.js?v=8"></script>
+  <script src="lightroom.js?v=8"></script>
+  <script src="app.js?v=8"></script>
+  <script src="admin.js?v=8"></script>
+  <script src="extras.js?v=8"></script>
 </body>
 </html>

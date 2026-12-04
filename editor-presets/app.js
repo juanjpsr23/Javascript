@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const PREVIEW_MAX = 1400, THUMB = 220, EXPORT_MAX = 8000;
 
-  const state = { adj: {}, crop: null, glow: { on: false, amount: 80 }, radial: { on: false, mode: "echo", amount: 60, size: 40 }, img: null, preset: null, intensity: 1, lutCache: new Map(), previewBase: null };
+  const state = { adj: {}, crop: null, glow: { on: false, amount: 80 }, radial: { on: false, mode: "echo", amount: 60, size: 40 }, fx2: {}, curve: null, img: null, preset: null, intensity: 1, lutCache: new Map(), previewBase: null };
 
   // ---------- Carga de LUT .cube ----------
   async function loadLUT(url) {
@@ -141,6 +141,7 @@
         EdgeBlurSize: rb.size, EdgeBlurFeather: rb.mode === "echo" ? 45 : 60, EdgeBlurCenterY: 0,
       });
     }
+    if (withFx && window.MoreFx) MoreFx.apply(id, state.fx2);
     ctx.putImageData(id, 0, 0);
   }
   const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
@@ -160,12 +161,12 @@
   window.fillSlider = fill;
 
   $("pickBtn").onclick = (e) => { e.stopPropagation(); fileInput.click(); };
-  dz.onclick = (e) => { if (e.target === dz) fileInput.click(); };
+
   dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("over"); };
   dz.ondragleave = () => dz.classList.remove("over");
   dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("over"); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); };
   fileInput.onchange = () => fileInput.files[0] && loadFile(fileInput.files[0]);
-  $("newBtn").onclick = () => { fileInput.value = ""; fileInput.click(); };
+  $("newBtn").onclick = () => { $("editor").hidden = true; dz.hidden = false; };
 
   async function loadFile(file) {
     state.fileName = file.name.replace(/\.[^.]+$/, "");
@@ -207,6 +208,7 @@
   // ---- Dock: altura disponible para la foto ----
   const dock = $("dock");
   new ResizeObserver(() => document.documentElement.style.setProperty("--dock", dock.offsetHeight + "px")).observe(dock);
+  new ResizeObserver(() => document.documentElement.style.setProperty("--tools", $("tools").offsetHeight + "px")).observe($("tools"));
 
   // ---- Herramientas ----
   let tool = "presets";
@@ -272,7 +274,7 @@
 
   // ---- Deshacer ----
   const history = [];
-  const snapshot = () => JSON.stringify({ p: state.preset && state.preset.id, i: state.intensity, a: state.adj, g: state.glow, r: state.radial, c: state.crop });
+  const snapshot = () => JSON.stringify({ p: state.preset && state.preset.id, i: state.intensity, a: state.adj, g: state.glow, r: state.radial, c: state.crop, x: state.fx2, k: state.curve });
   let lastSnap = null, snapT;
   function remember() {        // guarda el estado ANTES de un cambio (agrupa cambios seguidos)
     const s = snapshot();
@@ -285,7 +287,7 @@
     const s = history.pop(); if (!s) return;
     const o = JSON.parse(s);
     state.preset = window.PRESETS.find((p) => p.id === o.p) || null;
-    state.intensity = o.i; state.adj = o.a; state.glow = o.g; state.radial = o.r;
+    state.intensity = o.i; state.adj = o.a; state.glow = o.g; state.radial = o.r; state.fx2 = o.x || {}; state.curve = o.k || null;
     const cropChanged = JSON.stringify(state.crop) !== JSON.stringify(o.c);
     state.crop = o.c; lastSnap = null;
     $("undoBtn").disabled = !history.length;
@@ -380,18 +382,20 @@
       ["highlights", "Luces", "◔", -100, 100, 1], ["shadows", "Sombras", "◕", -100, 100, 1],
       ["whites", "Blancos", "○", -100, 100, 1], ["blacks", "Negros", "●", -100, 100, 1]]],
     ["Color", [["temp", "Temperatura", "🌡︎", -100, 100, 1], ["tint", "Matiz", "◐", -100, 100, 1],
-      ["vibrance", "Intensidad", "◍", -100, 100, 1], ["saturation", "Saturación", "◉", -100, 100, 1]]],
+      ["vibrance", "Intensidad", "◍", -100, 100, 1], ["saturation", "Saturación", "◉", -100, 100, 1], ["bw", "Blanco y negro", "◑", 0, 100, 1]]],
     ["Efectos", [["texture", "Textura", "▦", -100, 100, 1], ["clarity", "Claridad", "◇", -100, 100, 1],
       ["grain", "Grano", "⁘", 0, 100, 1], ["vignette", "Viñeta", "◎", -100, 100, 1]]],
+    ["Curva", [["curve", "Curva", "∿", 0, 1, 1]]],
   ];
   function adjToLR() {
     const a = state.adj, v = (k) => a[k] || 0;
-    if (!Object.values(a).some((x) => x)) return null;
-    return {
+    const cv = state.curve && window.Curves ? Curves.toLR(state.curve) : null;
+    if (!Object.values(a).some((x) => x) && !cv) return null;
+    return { ...(cv || {}),
       Exposure2012: v("exposure"), Contrast2012: v("contrast"), Highlights2012: v("highlights"),
       Shadows2012: v("shadows"), Whites2012: v("whites"), Blacks2012: v("blacks"),
       Temperature: v("temp") ? 5000 + v("temp") * 40 : undefined, Tint: v("tint"),
-      Vibrance: v("vibrance"), Saturation: v("saturation"), Texture: v("texture"),
+      Vibrance: v("bw") ? 0 : v("vibrance"), Saturation: v("bw") ? Math.min(v("saturation"), -v("bw")) : v("saturation"), Texture: v("texture"),
       Clarity2012: v("clarity"), GrainAmount: v("grain"), PostCropVignetteAmount: v("vignette"),
     };
   }
@@ -415,6 +419,10 @@
       c.ondblclick = () => { remember(); state.adj[key] = 0; renderAdj(); updatePreview(); };
       chips.appendChild(c);
     });
+    const isCurve = ADJ[adjGroup][0] === "Curva";
+    $("curveBox").hidden = !isCurve; ruler.hidden = isCurve; chips.hidden = isCurve;
+    document.querySelector('[data-pane="ajustes"] .val').hidden = isCurve;
+    if (isCurve) { window.Curves && Curves.draw(); return; }
     const [, label, , min, max, step] = adjDef();
     Object.assign(ruler, { min, max, step }); ruler.value = state.adj[adjKey] || 0; fill(ruler);
     $("adjName").textContent = label;
@@ -506,7 +514,8 @@
     $("glOn").classList.toggle("sel", fxSel === "glow"); $("rbOn").classList.toggle("sel", fxSel === "radial");
     $("glBody").hidden = !(fxSel === "glow" && state.glow.on);
     $("rbBody").hidden = !(fxSel === "radial" && state.radial.on);
-    $("fxEmpty").hidden = !$("glBody").hidden || !$("rbBody").hidden;
+    const moreShown = !!(window.MoreFx && MoreFx.render(fxSel));
+    $("fxEmpty").hidden = !$("glBody").hidden || !$("rbBody").hidden || moreShown;
     $("glAmt").value = state.glow.amount; $("glAmtOut").textContent = state.glow.amount; fill($("glAmt"));
     $("rbAmt").value = state.radial.amount; $("rbAmtOut").textContent = state.radial.amount; fill($("rbAmt"));
     $("rbSize").value = state.radial.size; $("rbSizeOut").textContent = state.radial.size; fill($("rbSize"));
@@ -558,6 +567,6 @@
   };
 
   // Acceso para el panel de ajustes privado (admin.js)
-  window.EditorApp = { state, updatePreview, rebuildPresets: () => state.img && buildPresetList(), openTool };
+  window.EditorApp = { state, loadFile, remember, renderAdj, renderFx: () => renderFx(), fxSelect: (n) => { fxSel = n; renderFx(); }, updatePreview, rebuildPresets: () => state.img && buildPresetList(), openTool };
   window.dispatchEvent(new Event("editor-ready"));
 })();
