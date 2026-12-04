@@ -3,7 +3,7 @@
   const $ = (id) => document.getElementById(id);
   const PREVIEW_MAX = 1400, THUMB = 220, EXPORT_MAX = 8000;
 
-  const state = { adj: {}, crop: null, glow: { on: false, amount: 80, mode: "normal" }, radial: { on: false, mode: "echo", amount: 60, size: 40 }, fx2: {}, curve: null, img: null, preset: null, intensity: 1, lutCache: new Map(), previewBase: null };
+  const state = { adj: {}, crop: null, glow: { on: false, amount: 80, mode: "normal", warmth: -25 }, radial: { on: false, mode: "echo", amount: 60, size: 40 }, fx2: {}, curve: null, img: null, preset: null, intensity: 1, lutCache: new Map(), previewBase: null };
 
   // ---------- Carga de LUT .cube ----------
   async function loadLUT(url) {
@@ -136,7 +136,7 @@
     const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
     await applyPreset(id, preset, intensity);
     if (withFx && window.Lightroom) { const lr = adjToLR(); if (lr) Lightroom.process(id, lr, 1); }
-    if (withFx && state.glow.on && window.Lightroom) Lightroom.glowLights(id, { amount: state.glow.amount, mode: state.glow.mode || "normal" });
+    if (withFx && state.glow.on && window.Lightroom) Lightroom.glowLights(id, { amount: state.glow.amount, mode: state.glow.mode || "normal", warmth: state.glow.warmth ?? -25 });
     const rb = state.radial;
     if (withFx && rb.on && window.Lightroom) {
       Lightroom.radialBlur(id, {
@@ -522,10 +522,12 @@
     const moreShown = !!(window.MoreFx && MoreFx.render(fxSel));
     $("fxEmpty").hidden = !$("glBody").hidden || !$("rbBody").hidden || moreShown;
     $("glAmt").value = state.glow.amount; $("glAmtOut").textContent = state.glow.amount; fill($("glAmt"));
+    $("glTmp").value = state.glow.warmth ?? -25; $("glTmpOut").textContent = $("glTmp").value; fill($("glTmp"));
     $("rbAmt").value = state.radial.amount; $("rbAmtOut").textContent = state.radial.amount; fill($("rbAmt"));
     $("rbSize").value = state.radial.size; $("rbSizeOut").textContent = state.radial.size; fill($("rbSize"));
     $("rbModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === state.radial.mode));
-    $("glModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === (state.glow.mode || "normal")));
+    $("glTmp").oninput = (e) => { remember(); state.glow.warmth = +e.target.value; $("glTmpOut").textContent = e.target.value; fxChanged(); };
+  $("glModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === (state.glow.mode || "normal")));
   }
   // tocar un efecto: si está apagado lo enciende; si ya está elegido, lo apaga
   function toggleFx(name, obj) {

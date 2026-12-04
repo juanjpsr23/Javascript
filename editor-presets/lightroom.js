@@ -362,7 +362,7 @@
       const B = bigBlur(T, sw, sh, sw * 0.006 + 1);
       glow = (x, y) => Math.min(1.5, B(x / f, y / f));
     } else glow = bigBlur(L, w, h, long * (0.015 + 0.05 * spread / 100));
-    const k = (amount / 100) * 1.4, gw = warmth / 100, col = [1 + 0.25 * gw, 1, 1 - 0.25 * gw];
+    const k = (amount / 100) * 1.4, gw = warmth / 100, col = [1 + 0.5 * gw, 1 + 0.08 * Math.abs(gw) * (gw > 0 ? 0.3 : -0.3), 1 - 0.5 * gw];
     for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
       const gv = glow(x, y) * k; if (gv < 0.002) continue;
       const i = p * 4;
