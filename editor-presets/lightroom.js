@@ -279,10 +279,12 @@
     const amt = g("EdgeBlurAmount") / 100, spin = g("EdgeBlurSpin", 60) / 100;
     const start = 0.15 + 0.6 * g("EdgeBlurSize", 40) / 100, feather = 0.1 + 0.6 * g("EdgeBlurFeather", 50) / 100;
     const cx = w / 2, cy = h / 2 + (g("EdgeBlurCenterY") / 100) * h, hw = w / 2, hh = h / 2;
-    const echo = g("EdgeBlurSteps") > 0;            // modo "cortado": copias separadas
-    const maxAng = (echo ? 0.22 : 0.3) * amt * spin, maxZoom = 0.3 * amt * (1 - spin * 0.85);
-    const S = echo ? g("EdgeBlurSteps") : 24;
-    const wts = []; for (let k = 0; k < S; k++) wts.push(echo ? Math.pow(0.72, k) : 1);
+    const steps = g("EdgeBlurSteps");               // > 0 = modo "cortado" (copias repetidas)
+    const echo = steps > 0;
+    const maxAng = (echo ? 0.32 : 0.3) * amt * spin, maxZoom = 0.3 * amt * (1 - spin * 0.85);
+    // Cortado: cada copia es un pequeño barrido (SUB muestras) → copias ligeramente desenfocadas
+    const SUB = echo ? 4 : 1, S = echo ? steps * SUB : 24;
+    const decay = 0.88;
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const dx = x - cx, dy = y - cy;
@@ -291,30 +293,35 @@
         if (m < 0.01) continue;
         const r = Math.sqrt(dx * dx + dy * dy), a0 = Math.atan2(dy, dx);
         const ang = maxAng * m, zm = maxZoom * m;
-        let sr = 0, sg = 0, sb = 0, n = 0;
+        let ar = 0, ag = 0, ab = 0, an = 0;      // promedio (desenfoque)
+        let mr = 0, mg = 0, mb = 0;              // máximo ponderado (copias brillantes / luces)
         for (let k = 0; k < S; k++) {
-          const t = echo ? -k / (S - 1) : k / (S - 1) - 0.5;   // cortado: copias que van quedando atrás
+          let t, wk = 1;
+          if (echo) {
+            const copy = Math.floor(k / SUB), sub = (k % SUB) / SUB;          // copia y posición dentro de su barrido
+            t = -(copy + sub * 0.45) / steps;                                   // copias hacia atrás, cada una con estela
+            wk = Math.pow(decay, copy);
+          } else t = k / (S - 1) - 0.5;
           const a = a0 + t * ang, rr = r * (1 + t * zm);
           const px = Math.round(cx + Math.cos(a) * rr), py = Math.round(cy + Math.sin(a) * rr);
           if (px < 0 || py < 0 || px >= w || py >= h) continue;
           const j = (py * w + px) * 4;
-          const wk = wts[k];
-          if (echo) {   // las luces de las copias se suman ("aclarar"), como en una exposición múltiple
-            sr = Math.max(sr, src[j] * wk); sg = Math.max(sg, src[j + 1] * wk); sb = Math.max(sb, src[j + 2] * wk);
-            n += wk;
-          } else { sr += src[j]; sg += src[j + 1]; sb += src[j + 2]; n++; }
+          ar += src[j] * wk; ag += src[j + 1] * wk; ab += src[j + 2] * wk; an += wk;
+          if (echo) {
+            mr = Math.max(mr, src[j] * wk); mg = Math.max(mg, src[j + 1] * wk); mb = Math.max(mb, src[j + 2] * wk);
+          }
         }
-        if (!n) continue;
+        if (!an) continue;
         const i = (y * w + x) * 4;
+        ar /= an; ag /= an; ab /= an;
         if (echo) {
-          const o = (y * w + x) * 4, mix = m;   // mezcla original + copias más claras
-          data[i] = src[o] + (Math.max(src[o], sr) - src[o]) * mix * 0.9 + 0 ;
-          data[i + 1] = src[o + 1] + (Math.max(src[o + 1], sg) - src[o + 1]) * mix * 0.9;
-          data[i + 2] = src[o + 2] + (Math.max(src[o + 2], sb) - src[o + 2]) * mix * 0.9;
-          // un poco de desenfoque suave detrás para unir las copias
-          continue;
+          // mezcla: desenfoque de las copias + luces arrastradas (máximo), según la zona
+          const k1 = 0.5;
+          const vr = ar * (1 - k1) + Math.max(ar, mr) * k1, vg = ag * (1 - k1) + Math.max(ag, mg) * k1, vb = ab * (1 - k1) + Math.max(ab, mb) * k1;
+          data[i] = src[i] + (vr - src[i]) * m; data[i + 1] = src[i + 1] + (vg - src[i + 1]) * m; data[i + 2] = src[i + 2] + (vb - src[i + 2]) * m;
+        } else {
+          data[i] = ar; data[i + 1] = ag; data[i + 2] = ab;
         }
-        data[i] = sr / n; data[i + 1] = sg / n; data[i + 2] = sb / n;
       }
     }
   }

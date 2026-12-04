@@ -133,8 +133,8 @@
     if (withFx && rb.on && window.Lightroom) {
       Lightroom.radialBlur(id, {
         EdgeBlurAmount: rb.amount, EdgeBlurSpin: rb.mode === "zoom" ? 0 : 100,
-        EdgeBlurSteps: rb.mode === "echo" ? 6 : 0,
-        EdgeBlurSize: rb.size, EdgeBlurFeather: rb.mode === "echo" ? 35 : 60, EdgeBlurCenterY: 0,
+        EdgeBlurSteps: rb.mode === "echo" ? 12 : 0,
+        EdgeBlurSize: rb.size, EdgeBlurFeather: rb.mode === "echo" ? 45 : 60, EdgeBlurCenterY: 0,
       });
     }
     ctx.putImageData(id, 0, 0);
