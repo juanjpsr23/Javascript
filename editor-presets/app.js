@@ -111,16 +111,16 @@
 
   // ---------- Utilidades de canvas ----------
   function drawScaled(img, maxSide, canvas = document.createElement("canvas")) {
-    const s = Math.min(1, maxSide / Math.max(img.naturalWidth, img.naturalHeight));
-    canvas.width = Math.round(img.naturalWidth * s);
-    canvas.height = Math.round(img.naturalHeight * s);
+    const s = Math.min(1, maxSide / Math.max(W(img), H(img)));
+    canvas.width = Math.round(W(img) * s);
+    canvas.height = Math.round(H(img) * s);
     canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
     return canvas;
   }
   function drawSquare(img, size, canvas) {
-    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    const side = Math.min(W(img), H(img));
     canvas.width = canvas.height = size;
-    canvas.getContext("2d").drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, size, size);
+    canvas.getContext("2d").drawImage(img, (W(img) - side) / 2, (H(img) - side) / 2, side, side, 0, 0, size, size);
     return canvas;
   }
   async function renderInto(canvas, preset, intensity) {
@@ -141,14 +141,31 @@
   fileInput.onchange = () => fileInput.files[0] && loadFile(fileInput.files[0]);
   $("newBtn").onclick = () => { fileInput.value = ""; fileInput.click(); };
 
-  function loadFile(file) {
-    if (!file.type.startsWith("image/")) return alert("Ese archivo no es una imagen.");
+  const W = (img) => img.naturalWidth || img.width, H = (img) => img.naturalHeight || img.height;
+
+  async function loadFile(file) {
+    state.fileName = file.name.replace(/\.[^.]+$/, "");
+    if (window.RawLoader && RawLoader.isRaw(file)) {
+      dz.classList.add("busy"); showLoading(true);
+      try {
+        const { canvas, full } = await RawLoader.load(file, (t) => (dz.querySelector(".dz-msg").textContent = t));
+        state.img = canvas;
+        await startEditor();
+        setStatus(full ? `RAW revelado (${canvas.width}×${canvas.height})`
+          : `RAW abierto con la vista previa de la cámara (${canvas.width}×${canvas.height})`);
+      } catch (err) {
+        alert("No se pudo abrir el archivo RAW: " + err.message);
+      } finally { dz.classList.remove("busy"); showLoading(false); }
+      return;
+    }
+    if (!file.type.startsWith("image/")) return alert("Ese archivo no es una imagen compatible.");
     const url = URL.createObjectURL(file);
     const img = new Image();
-    img.onload = () => { state.img = img; state.fileName = file.name.replace(/\.[^.]+$/, ""); startEditor(); };
+    img.onload = () => { state.img = img; startEditor(); };
     img.onerror = () => alert("No se pudo abrir la imagen.");
     img.src = url;
   }
+  function showLoading(on) { dz.querySelector(".dz-msg").textContent = on ? "Abriendo archivo…" : ""; }
 
   async function startEditor() {
     dz.hidden = true; $("editor").hidden = false;

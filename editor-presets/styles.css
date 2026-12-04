@@ -47,3 +47,5 @@ main { max-width:1300px; margin:0 auto; padding:1rem; }
 .field input { width:100%; accent-color:var(--accent); }
 .actions { display:flex; flex-direction:column; gap:.5rem; }
 .status { min-height:1.2em; color:var(--muted); font-size:.85rem; margin:.8rem 0 0; }
+.dz-msg { min-height:1.2em; color:var(--accent); margin:.6rem 0 0; }
+.dropzone.busy { pointer-events:none; opacity:.85; }

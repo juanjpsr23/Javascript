@@ -5,6 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Editor de Fotos · Mis Presets</title>
   <link rel="stylesheet" href="styles.css" />
+  <!-- Activa el revelado RAW completo (necesita aislamiento entre orígenes) -->
+  <script src="coi-serviceworker.js"></script>
 </head>
 <body>
   <header class="top">
@@ -14,12 +16,13 @@
 
   <main>
     <section id="dropzone" class="dropzone">
-      <input type="file" id="fileInput" accept="image/*" hidden />
+      <input type="file" id="fileInput" accept="image/*,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.dng,.raf,.orf,.rw2,.pef,.srw,.x3f,.3fr,.iiq,.erf,.kdc,.mrw,.raw,.rwl" hidden />
       <div class="dz-inner">
         <div class="dz-icon">⬆</div>
         <p><strong>Arrastra tu foto aquí</strong> o</p>
         <button class="btn" id="pickBtn">Seleccionar foto</button>
-        <small>JPG, PNG o WEBP</small>
+        <p class="dz-msg"></p>
+        <small>JPG, PNG, WEBP o RAW de cámara (ARW, CR2, CR3, NEF, DNG, RAF, ORF, RW2…)</small>
       </div>
     </section>
 
@@ -53,6 +56,7 @@
   </main>
 
   <script src="presets.js"></script>
+  <script src="raw.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
