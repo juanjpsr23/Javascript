@@ -280,3 +280,23 @@ body.adjusting #curveCanvas { box-shadow:none; }
 #stTabs{margin:6px 0 2px}
 .st-grp{animation:stIn .18s ease-out}
 @keyframes stIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---- Modo compacto: el panel nunca pasa de ~30% de la altura ---- */
+.pane[data-pane="efectos"], .pane[data-pane="ajustes"] { max-height:30dvh; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:none; padding-bottom:4px; }
+.pane[data-pane="efectos"]::-webkit-scrollbar, .pane[data-pane="ajustes"]::-webkit-scrollbar { display:none; }
+.sheet .val { display:flex; justify-content:space-between; align-items:baseline; text-align:left; padding:0 18px; font-size:11.5px; }
+.sheet .val b { display:inline; font-size:13px; line-height:1; }
+.sheet input[type=range] { height:22px; }
+.sheet .tabs { gap:16px; padding:0 14px 6px; }
+.sheet .tab { font-size:12.5px; padding:2px 0; }
+.tex-sub .tab { font-size:12px; }
+.fx-chips { gap:10px; }
+.fx-chips .chip { width:62px; font-size:10px; gap:3px; }
+.fx-chips .chip span { width:36px; height:36px; font-size:15px; }
+.tex-row .chip { flex:0 0 62px; width:62px; font-size:10px; }
+.tex-row .tex-thumb { width:48px !important; height:48px !important; }
+#stTabs, #glModes, #rbModes, #stModes { margin:2px 0 0; }
+.fx-empty { margin:4px 0; font-size:12px; }
+.sheet .chip { width:60px; font-size:10px; gap:3px; white-space:nowrap; }
+.sheet .chip span { width:36px; height:36px; font-size:15px; }
+.fx-chips .chip, .sheet .chips .chip { overflow:hidden; text-overflow:ellipsis; }

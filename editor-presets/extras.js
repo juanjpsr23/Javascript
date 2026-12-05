@@ -390,7 +390,7 @@
   let stOpen = null;
   const stShow = () => { document.querySelectorAll("#stTabs .tab").forEach((t) => t.classList.toggle("active", t.dataset.g === stOpen));
     document.querySelectorAll(".st-grp").forEach((g) => (g.hidden = g.dataset.g !== stOpen)); };
-  document.querySelectorAll("#stTabs .tab").forEach((t) => (t.onclick = () => { stOpen = stOpen === t.dataset.g ? null : t.dataset.g; stShow(); document.querySelectorAll(".st-grp input[type=range]").forEach((r) => window.fillSlider(r)); }));
+  document.querySelectorAll("#stTabs .tab").forEach((t) => (t.onclick = () => { stOpen = stOpen === t.dataset.g ? null : t.dataset.g; stShow(); const pane = t.closest(".pane"); if (pane) setTimeout(() => pane.scrollTo({ top: pane.scrollHeight, behavior: "smooth" }), 30); document.querySelectorAll(".st-grp input[type=range]").forEach((r) => window.fillSlider(r)); }));
   stShow();
   window.MoreFx = {
     apply, applyTextures, fisheye: fisheyeFx,
