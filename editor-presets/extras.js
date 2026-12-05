@@ -103,11 +103,17 @@
     sx.drawImage(full, 0, 0, sw, sh);
     const a = sx.getImageData(0, 0, sw, sh).data, L = new Float32Array(sw * sh), M = new Float32Array(sw * sh);
     for (let p = 0; p < L.length; p++) { L[p] = (a[p * 4] * 0.3 + a[p * 4 + 1] * 0.59 + a[p * 4 + 2] * 0.11) / 255; M[p] = Math.max(a[p * 4], a[p * 4 + 1], a[p * 4 + 2]) / 255; }
+    // normalizar por la luz más fuerte de la foto (reflectores que no llegan a 255 también cuentan)
+    let pk = 0; for (let p = 0; p < M.length; p++) if (M[p] > pk) pk = M[p];
+    if (pk > 0.6 && pk < 1) for (let p = 0; p < M.length; p++) { M[p] = Math.min(1, M[p] / pk); L[p] = Math.min(1, L[p] / pk); }
     // Solo fuentes de luz reales: zonas QUEMADAS (casi 255), pequeñas y compactas, rodeadas de oscuridad.
     // Paredes, camisetas o cielos blancos son manchas grandes o sin contraste alrededor → se descartan.
     // Rango (0–100): alto = solo blanco casi puro con fondo oscuro; bajo = acepta luces menos puras y fondos más claros
-    const rg = Math.min(1, Math.max(0, (P.min ?? 75) / 100)), thr = 0.82 + 0.17 * rg, lmin = thr - 0.08, ringMax = 0.75 - 0.5 * rg;
-    const seen = new Uint8Array(sw * sh), cand = [], maxArea = sw * sh * (0.008 - 0.006 * rg), stack = [];
+    const rg0 = Math.min(1, Math.max(0, (P.min ?? 75) / 100)), cand = [];
+    // detectar con el rango pedido y también con uno estricto (los reflectores fuertes nunca se pierden al bajar el rango)
+    const detect = (rg, out) => {
+    const thr = 0.9 + 0.09 * rg, lmin = thr - 0.1, ringMax = 0.75 - 0.5 * rg;
+    const seen = new Uint8Array(sw * sh), cand = out, maxArea = sw * sh * (0.008 - 0.006 * rg), stack = [];
     for (let s0 = 0; s0 < L.length; s0++) {
       if (seen[s0] || M[s0] < thr || L[s0] < lmin) continue;
       let area = 0, cx = 0, cy = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, best = 0, bp = s0;
@@ -117,7 +123,7 @@
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (L[p] > best) { best = L[p]; bp = p; }
         for (const q of [p - 1, p + 1, p - sw, p + sw]) { if (q < 0 || q >= L.length || seen[q] || Math.abs((q % sw) - x) > 1) continue; if (M[q] >= thr && L[q] >= lmin) { seen[q] = 1; stack.push(q); } }
       }
-      if (area > maxArea) continue;                                   // mancha blanca grande: no es un bombillo
+      if (area > maxArea * 3) continue; const big = area > maxArea;                                   // mancha blanca grande: no es un bombillo
       const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
       if (Math.max(bw, bh) / Math.min(bw, bh) > 3 || area / (bw * bh) < 0.35) continue;   // forma de punto, no línea ni borde
       cx /= area; cy /= area;
@@ -125,8 +131,13 @@
       for (const rr of [r * 2, r * 3.2]) for (let t = 0; t < 12; t++) {
         const xx = Math.round(cx + Math.cos(t * 0.5236) * rr), yy = Math.round(cy + Math.sin(t * 0.5236) * rr);
         if (xx < 0 || yy < 0 || xx >= sw || yy >= sh) continue; ring += L[yy * sw + xx]; n++; }
-      if (!n || ring / n > ringMax) continue;              // alrededor tiene que estar oscuro (luz de show / reflector)
+      if (!n) continue;
       // Proteger personas: mirar la vecindad (piel o tela clara alrededor = está sobre una persona)
+      const at = (rr) => { let su = 0, k2 = 0; for (let t = 0; t < 12; t++) { const xx = Math.round(cx + Math.cos(t * 0.5236) * rr), yy = Math.round(cy + Math.sin(t * 0.5236) * rr);
+        if (xx >= 0 && yy >= 0 && xx < sw && yy < sh) { su += L[yy * sw + xx]; k2++; } } return k2 ? su / k2 : 0; };
+      const halo = at(r * 1.5) - at(r * 4) >= 0.15 && at(r * 4) < 0.45 && area >= 6;
+      // alrededor tiene que estar oscuro; un reflector con halo propio puede tener el fondo un poco más claro y ser más grande
+      if ((big || ring / n > ringMax) && !(halo && ring / n < ringMax + 0.2)) continue;
       if (P.protect !== false) {
         let skin = 0, cloth = 0, m = 0; const R2 = Math.max(4, r * 3.5);
         for (let yy = Math.max(0, Math.round(cy - R2)); yy <= Math.min(sh - 1, Math.round(cy + R2)); yy++)
@@ -134,26 +145,31 @@
             const dd = Math.hypot(xx - cx, yy - cy); if (dd < r * 1.3 || dd > R2) continue;
             const q = (yy * sw + xx) * 4, R = a[q], G = a[q + 1], B = a[q + 2], mx = Math.max(R, G, B), mn = Math.min(R, G, B); m++;
             if (R > 60 && R > G && G > B && R - B > 20 && (mx - mn) / mx < 0.6 && (mx - mn) / mx > 0.12) skin++;          // tono de piel
-            else if (mx > 110) cloth++;                                                                                     // superficie clara (tela, camiseta)                                                             // tela clara / blanca
+            else if (mx > 110 && (mx - mn) / mx < 0.45) cloth++;                                                                                     // superficie clara (tela, camiseta)                                                             // tela clara / blanca
           }
         const fs = skin / m, fc = cloth / m;
         // en piel: nunca. En tela: solo si es un brillo diminuto y muy nítido (joyería, aretes, correa)
         if (fs > 0.15) continue;
-        const tiny = area <= 3 && best - ring / n > 0.4;
+        const tiny = area <= 3 && best - ring / n > 0.5 && ring / n < 0.35;
+        if (halo) { /* reflector con halo propio: ok aunque el fondo sea claro */ } else {
         if (fc > 0.25 && !tiny) continue;
         // superficie iluminada (no fuente de luz): alrededor claro y sin halo que se apague con la distancia
         if (!tiny && ring / n > 0.3) {
-          const at = (rr) => { let su = 0, k2 = 0; for (let t = 0; t < 12; t++) { const xx = Math.round(cx + Math.cos(t * 0.5236) * rr), yy = Math.round(cy + Math.sin(t * 0.5236) * rr);
-            if (xx >= 0 && yy >= 0 && xx < sw && yy < sh) { su += L[yy * sw + xx]; k2++; } } return k2 ? su / k2 : 0; };
           if (at(r * 1.5) - at(r * 4) < 0.18) continue;
-        }
+        } }
       }
-      const v = Math.min(1, 0.6 + Math.sqrt(area) / 8 + (0.5 - ring / n) * 0.5);
-      cand.push({ x: (cx + 0.5) / S, y: (cy + 0.5) / S, v, c: [a[bp * 4], a[bp * 4 + 1], a[bp * 4 + 2]] });
+      const v = Math.min(1, 0.6 + Math.sqrt(area) / 8 + (0.5 - ring / n) * 0.5), rank = v + Math.sqrt(area) / 20 + (halo ? 0.3 : 0);
+      cand.push({ x: (cx + 0.5) / S, y: (cy + 0.5) / S, v, rank, halo, area, c: [a[bp * 4], a[bp * 4 + 1], a[bp * 4 + 2]] });
     }
-    cand.sort((p, q) => q.v - p.v);
+    };
+    const strict = []; detect(Math.max(rg0, 0.75), strict); detect(rg0, cand);
+    strict.forEach((c) => { if (!cand.some((d) => Math.hypot(d.x - c.x, d.y - c.y) < Math.max(w, h) * 0.04)) cand.push(c); else { const i = cand.findIndex((d) => Math.hypot(d.x - c.x, d.y - c.y) < Math.max(w, h) * 0.04); if (c.halo && !cand[i].halo) cand[i] = c; } });
+    const rg = rg0;
+    cand.sort((p, q) => q.rank - p.rank);
     // iluminación mínima: quita las estrellas de las luces menos fuertes
-    const stars = cand.slice(0, Math.max(1, Math.round(P.count)));
+    // si hay reflectores claros, los puntitos sueltos (que suelen caer sobre la persona) se ignoran salvo con el rango bajo
+    const hasHalo = cand.some((c) => c.halo), pool = hasHalo && rg >= 0.4 ? cand.filter((c) => c.halo || c.area > 3) : cand;
+    const stars = pool.slice(0, Math.max(1, Math.round(P.count)));
     if (!stars.length) return;
     // 2) dibujar los rayos
     const lay = mk(w, h), g = lay.getContext("2d", { willReadFrequently: true });
