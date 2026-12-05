@@ -328,7 +328,7 @@
     clearTimeout(holdT); showOrig(false);
     if (pts.size === 2) { pinch = { d: dist(), s: zoom.s }; pan = null; moved = true; return; }
     moved = false; pan = { x: e.clientX, y: e.clientY, zx: zoom.x, zy: zoom.y };
-    holdT = setTimeout(() => { if (!moved && pts.size === 1) showOrig(true); }, 350);
+    if (!window.photoTap) holdT = setTimeout(() => { if (!moved && pts.size === 1) showOrig(true); }, 350);
   });
   frame.addEventListener("pointermove", (e) => {
     if (!pts.has(e.pointerId)) return;
@@ -344,6 +344,10 @@
     pts.delete(e.pointerId); clearTimeout(holdT); showOrig(false);
     if (pts.size < 2) pinch = null;
     if (pts.size === 1) { const p = [...pts.values()][0]; pan = { x: p.x, y: p.y, zx: zoom.x, zy: zoom.y }; return; }
+    if (pts.size === 0 && !moved && e.type === "pointerup" && window.photoTap) {   // modo "tocar la foto" (p. ej. quitar estrellas)
+      const r = $("editedCanvas").getBoundingClientRect();
+      window.photoTap((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height); pan = null; return;
+    }
     if (pts.size === 0 && !moved && e.type === "pointerup") {
       const now = Date.now();
       if (now - lastTap < 300) { if (zoom.s > 1) window.resetZoom(); else { zoom.s = 2.5; applyZoom(); } lastTap = 0; }

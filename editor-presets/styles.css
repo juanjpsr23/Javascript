@@ -303,3 +303,6 @@ body.adjusting #curveCanvas { box-shadow:none; }
 
 #stHue::-webkit-slider-runnable-track{background:linear-gradient(90deg,#f44,#ff4,#4f4,#4ff,#44f,#f4f,#f44)!important}
 #stHue::-moz-range-track{background:linear-gradient(90deg,#f44,#ff4,#4f4,#4ff,#44f,#f4f,#f44)}
+
+body.erasing .frame{cursor:crosshair;outline:2px dashed var(--accent);outline-offset:-2px}
+body.erasing .frame::after{content:"Toca una estrella para quitarla";position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:4px 10px;border-radius:12px;pointer-events:none;line-height:1.3}

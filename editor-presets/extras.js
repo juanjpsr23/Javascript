@@ -174,7 +174,8 @@
     // iluminación mínima: quita las estrellas de las luces menos fuertes
     // si hay reflectores claros, los puntitos sueltos (que suelen caer sobre la persona) se ignoran salvo con el rango bajo
     const hasHalo = cand.some((c) => c.halo), pool = hasHalo && rg >= 0.4 ? cand.filter((c) => c.halo || c.area > 3) : cand;
-    const stars = pool.slice(0, Math.max(1, Math.round(P.count)));
+    const ex = P.ex || [], exR = Math.hypot(w, h) * 0.06;   // zonas tocadas por el usuario para quitar estrellas
+    const stars = pool.filter((c) => !ex.some(([ux, uy]) => Math.hypot(c.x - ux * w, c.y - uy * h) < exR)).slice(0, Math.max(1, Math.round(P.count)));
     if (!stars.length) return;
     // 2) dibujar los rayos
     const lay = mk(w, h), g = lay.getContext("2d", { willReadFrequently: true });
@@ -398,6 +399,11 @@
   });
   [["stMin", "min"], ["stCount", "count"], ["stRot", "rot"], ["stOp", "op"], ["stBlur", "blur"], ["stHue", "hue"]].forEach(([id, key]) => $(id).addEventListener("input", (e) => {
     const o = app().state.fx2.stars; if (!o) return; app().remember(); o[key] = +e.target.value; $(id + "Out").textContent = e.target.value; refresh(); }));
+  // tocar la foto para quitar estrellas
+  const setErase = (on) => { window.photoTap = on ? (x, y) => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.ex = (o.ex || []).concat([[+x.toFixed(4), +y.toFixed(4)]]); MoreFx.render("stars"); refresh(); } : null;
+    $("stErase").classList.toggle("on", on); $("stErase").setAttribute("aria-pressed", on); document.body.classList.toggle("erasing", on); };
+  $("stErase").onclick = () => setErase(!window.photoTap);
+  $("stExClear").onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.ex = []; MoreFx.render("stars"); refresh(); };
   $("stTints").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.tint = t.dataset.tint; MoreFx.render("stars"); refresh(); }));
   $("stModes").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.mode = t.dataset.mode; MoreFx.render("stars"); refresh(); }));
   // sub-menús desplegables de Estrellas: tocar abre; tocar el abierto lo cierra
@@ -417,6 +423,8 @@
       if (show) { $("sfBody").dataset.k = sel; $("sfName").textContent = FX[sel].label + " · cantidad";
         $("sfAmt").value = st[sel].amount; $("sfAmtOut").textContent = st[sel].amount; window.fillSlider($("sfAmt")); }
       $("stBody").hidden = !(show && sel === "stars");
+      if (!(show && sel === "stars") && window.photoTap) { window.photoTap = null; $("stErase").classList.remove("on"); document.body.classList.remove("erasing"); }
+      if (st.stars) { const n = (st.stars.ex || []).length; $("stExClear").hidden = !n; $("stExClear").innerHTML = `<span>↺</span>Restaurar (${n})`; }
       if (show && sel === "stars") { const o = st.stars;
         [["stMin", "min", 75], ["stCount", "count", 12], ["stRot", "rot", 0], ["stOp", "op", 100], ["stBlur", "blur", 0], ["stHue", "hue", 120]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
         $("stTints").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tint === (o.tint || "arcoiris"))); $("stHueBox").hidden = o.tint !== "elegir";
