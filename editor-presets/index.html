@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=47" />
+  <link rel="stylesheet" href="styles.css?v=48" />
 </head>
 <body>
   <!-- ===== Inicio: galería y creadores ===== -->
@@ -183,6 +183,19 @@
           <div id="sfBody" hidden>
             <div class="val"><span id="sfName">Cantidad</span><b id="sfAmtOut">50</b></div>
             <input type="range" id="sfAmt" min="1" max="100" value="50" />
+            <div id="ecBody" hidden>
+              <div class="tabs center" id="ecModes"><button type="button" class="tab" data-mode="aclarar">Aclarar</button><button type="button" class="tab" data-mode="pantalla">Brillo</button><button type="button" class="tab" data-mode="normal">Normal</button><button type="button" class="tab" data-mode="rgb">RGB</button><button type="button" class="tab" data-mode="zoom">Zoom</button></div>
+              <div class="val"><span>Copias</span><b id="ecNOut">3</b></div>
+              <input type="range" id="ecN" min="1" max="8" value="3" />
+              <div class="val"><span>Distancia</span><b id="ecDistOut">30</b></div>
+              <input type="range" id="ecDist" min="1" max="100" value="30" />
+              <div class="val"><span>Dirección</span><b id="ecAngOut">0</b></div>
+              <input type="range" id="ecAng" min="-180" max="180" value="0" />
+              <div class="val"><span>Desvanecer</span><b id="ecFadeOut">40</b></div>
+              <input type="range" id="ecFade" min="0" max="100" value="40" />
+              <div class="val"><span>Desenfoque</span><b id="ecBlurOut">20</b></div>
+              <input type="range" id="ecBlur" min="0" max="100" value="20" />
+            </div>
             <div id="stBody" hidden>
               <div class="tabs center tex-sub" id="stTabs"><button type="button" class="tab" data-g="luces">💡 Luces</button><button type="button" class="tab" data-g="forma">✶ Forma</button><button type="button" class="tab" data-g="mezcla">◐ Mezcla</button><button type="button" class="tab" data-g="color">🎨 Color</button></div>
               <div class="st-grp" data-g="luces" hidden>
@@ -228,12 +241,12 @@
     </div>
   </section>
 
-  <script src="presets.js?v=47"></script>
-  <script src="raw.js?v=47"></script>
-  <script src="lightroom.js?v=47"></script>
-  <script src="app.js?v=47"></script>
-  <script src="admin.js?v=47"></script>
-  <script src="cameras.js?v=47"></script>
-  <script src="extras.js?v=47"></script>
+  <script src="presets.js?v=48"></script>
+  <script src="raw.js?v=48"></script>
+  <script src="lightroom.js?v=48"></script>
+  <script src="app.js?v=48"></script>
+  <script src="admin.js?v=48"></script>
+  <script src="cameras.js?v=48"></script>
+  <script src="extras.js?v=48"></script>
 </body>
 </html>

@@ -72,6 +72,7 @@
   // =================== EFECTOS EXTRA ===================
   const FX = {
     stars: { label: "Estrellas", amount: 60, extra: { min: 75, count: 12, rot: 0, mode: "simple", op: 100, blur: 0, protect: true, tint: "arcoiris", hue: 120 } },
+    eco: { label: "Eco", amount: 70, extra: { n: 3, dist: 30, ang: 0, fade: 40, blur: 20, mode: "aclarar" } },
     fisheye: { label: "Ojo de pez", amount: 40 },
     halation: { label: "Halación", amount: 60 },
     split: { label: "Dispersión RGB", amount: 40 },
@@ -101,6 +102,32 @@
     ax.drawImage(src, 0, 0, sw, sh);
     const b = document.createElement("canvas"); b.width = w; b.height = h; const bx = b.getContext("2d"); bx.imageSmoothingQuality = "high"; bx.drawImage(a, 0, 0, w, h);
     return b;
+  }
+  // ---- Eco / fantasma: copias de la foto desplazadas que se van desvaneciendo ----
+  function echoFx(id, k, o = {}) {
+    const P = Object.assign({ n: 3, dist: 30, ang: 0, fade: 40, blur: 20, mode: "aclarar" }, o);
+    const { width: w, height: h } = id, base = document.createElement("canvas"); base.width = w; base.height = h;
+    base.getContext("2d").putImageData(id, 0, 0);
+    const out = document.createElement("canvas"); out.width = w; out.height = h; const g = out.getContext("2d");
+    g.drawImage(base, 0, 0);
+    const diag = Math.hypot(w, h), step = diag * (P.dist / 100) * 0.12, a = P.ang * Math.PI / 180;
+    const src = P.blur > 0 ? softBlur(base, diag / 1400 * (1 + P.blur * 0.25)) : base;
+    const tints = ["255,40,40", "40,255,90", "60,110,255"];
+    for (let i = P.n; i >= 1; i--) {
+      const alpha = k * Math.pow(1 - P.fade / 110, i - 1) * (P.mode === "rgb" ? 1 : 0.85);
+      let layer = src;
+      if (P.mode === "rgb") {   // cada copia de un color (separación RGB)
+        const t = document.createElement("canvas"); t.width = w; t.height = h; const tg = t.getContext("2d");
+        tg.drawImage(src, 0, 0); tg.globalCompositeOperation = "multiply"; tg.fillStyle = `rgb(${tints[(i - 1) % 3]})`; tg.fillRect(0, 0, w, h); layer = t;
+      }
+      g.save(); g.globalAlpha = alpha;
+      g.globalCompositeOperation = P.mode === "normal" ? "source-over" : P.mode === "aclarar" ? "lighten" : "screen";
+      if (P.mode === "zoom") { const sc = 1 + i * step / diag * 1.6; g.translate(w / 2, h / 2); g.scale(sc, sc); g.translate(-w / 2, -h / 2); g.drawImage(layer, 0, 0); }
+      else g.drawImage(layer, Math.cos(a) * step * i, Math.sin(a) * step * i);
+      g.restore();
+    }
+    if (P.mode !== "normal") { g.globalCompositeOperation = "lighten"; g.globalAlpha = 1; g.drawImage(base, 0, 0); }   // el sujeto original queda nítido encima
+    id.data.set(g.getImageData(0, 0, w, h).data);
   }
   function starFx(id, k, o = {}) {
     const P = Object.assign({ min: 0, count: 12, rot: 0, dbl: false }, o);
@@ -382,7 +409,7 @@
   Object.entries(TEX).forEach(([k, f]) => { FX["tex_" + k] = { label: f.label, amount: f.amount }; });
   Object.entries(FX).forEach(([k, f]) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.id = "fx-" + k;
-    b.innerHTML = k.startsWith("tex_") ? `<span class="tex-thumb" style="background-image:url(${TEX[k.slice(4)].file}?v=1)"></span>${f.label}` : `<span>${{ stars: "✶", fisheye: "◉", halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
+    b.innerHTML = k.startsWith("tex_") ? `<span class="tex-thumb" style="background-image:url(${TEX[k.slice(4)].file}?v=1)"></span>${f.label}` : `<span>${{ stars: "✶", eco: "⫸", fisheye: "◉", halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
     b.onclick = () => {
       const st = app().state; app().remember();
       st.fx2[k] = st.fx2[k] || Object.assign({ on: false, amount: f.amount }, f.extra || {});
@@ -417,6 +444,10 @@
   $("stExClear").onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.ex = []; MoreFx.render("stars"); refresh(); };
   $("stTints").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.tint = t.dataset.tint; MoreFx.render("stars"); refresh(); }));
   $("stModes").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.mode = t.dataset.mode; MoreFx.render("stars"); refresh(); }));
+  // controles del Eco
+  [["ecN", "n"], ["ecDist", "dist"], ["ecAng", "ang"], ["ecFade", "fade"], ["ecBlur", "blur"]].forEach(([id, key]) => $(id).addEventListener("input", (e) => {
+    const o = app().state.fx2.eco; if (!o) return; app().remember(); o[key] = +e.target.value; $(id + "Out").textContent = e.target.value; refresh(); }));
+  $("ecModes").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.eco; if (!o) return; app().remember(); o.mode = t.dataset.mode; MoreFx.render("eco"); refresh(); }));
   // sub-menús desplegables de Estrellas: tocar abre; tocar el abierto lo cierra
   let stOpen = null;
   const stShow = () => { document.querySelectorAll("#stTabs .tab").forEach((t) => t.classList.toggle("active", t.dataset.g === stOpen));
@@ -425,7 +456,7 @@
   stShow();
   window.MoreFx = {
     apply, applyTextures, fisheye: fisheyeFx,
-    stars(id, st) { if (st && st.stars && st.stars.on) starFx(id, st.stars.amount / 100, st.stars); },
+    stars(id, st) { if (st && st.eco && st.eco.on) echoFx(id, st.eco.amount / 100, st.eco); if (st && st.stars && st.stars.on) starFx(id, st.stars.amount / 100, st.stars); },
     render(sel) {   // devuelve true si muestra su panel
       const st = app() ? app().state.fx2 : {};
       Object.keys(FX).forEach((k) => { const b = $("fx-" + k); if (!b) return;
@@ -435,6 +466,10 @@
       if (show) { $("sfBody").dataset.k = sel; $("sfName").textContent = FX[sel].label + " · cantidad";
         $("sfAmt").value = st[sel].amount; $("sfAmtOut").textContent = st[sel].amount; window.fillSlider($("sfAmt")); }
       $("stBody").hidden = !(show && sel === "stars");
+      $("ecBody").hidden = !(show && sel === "eco");
+      if (show && sel === "eco") { const o = st.eco;
+        [["ecN", "n", 3], ["ecDist", "dist", 30], ["ecAng", "ang", 0], ["ecFade", "fade", 40], ["ecBlur", "blur", 20]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
+        $("ecModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === (o.mode || "aclarar"))); }
       if (!(show && sel === "stars") && window.photoTap) { window.photoTap = null; $("stErase").classList.remove("on"); document.body.classList.remove("erasing"); }
       if (st.stars) { const n = (st.stars.ex || []).length; $("stExClear").hidden = !n; $("stExClear").innerHTML = `<span>↺</span>Restaurar (${n})`; }
       if (show && sel === "stars") { const o = st.stars;
