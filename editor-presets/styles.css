@@ -349,3 +349,16 @@ body.curving .sheet { display:none; }
 body.sheet-min .sheet > :not(.grab-zone) { display:none !important; }
 body.sheet-min .grab-hint { display:block; }
 body.sheet-min .sheet { padding-bottom:6px; background:rgba(14,14,16,.7); }
+
+/* ---- Cámara ---- */
+.cam { padding:8px 16px 24px; display:flex; flex-direction:column; gap:12px; }
+.cam-view { position:relative; aspect-ratio:3/4; border-radius:18px; overflow:hidden; background:#0b0b0c; }
+.cam-view video { width:100%; height:100%; object-fit:cover; display:block;
+  filter:sepia(.28) saturate(1.25) contrast(1.06) brightness(1.04) hue-rotate(-8deg); }   /* vista previa aproximada de Golden Hour */
+.cam-badge { position:absolute; top:10px; left:10px; background:rgba(0,0,0,.55); color:#ffd58a; font-size:12px; padding:4px 10px; border-radius:12px; }
+.cam-msg { position:absolute; inset:auto 16px 45% 16px; text-align:center; color:rgba(255,255,255,.8); font-size:14px; }
+.cam-ctrl { display:flex; align-items:center; justify-content:center; gap:28px; min-height:76px; }
+.cam-shutter { width:72px; height:72px; border-radius:50%; border:4px solid #fff; background:var(--accent); box-shadow:inset 0 0 0 4px #000; }
+.cam-side { width:46px; height:46px; border-radius:50%; border:0; background:rgba(255,255,255,.12); color:#fff; font-size:20px; display:grid; place-items:center; cursor:pointer; }
+.cam-note { text-align:center; font-size:12px; color:rgba(255,255,255,.6); margin:0; }
+body.cam-flash .cam-view::after { content:""; position:absolute; inset:0; background:#fff; }

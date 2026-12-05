@@ -193,9 +193,11 @@
     const okType = /^image\/(jpeg|png)$/.test(file.type) || /\.(jpe?g|png)$/i.test(file.name);
     if (!okType) return alert("Solo se pueden abrir fotos JPG, PNG o RAW.");
     const img = new Image();
-    img.onload = () => { state.img = img; startEditor(); };
-    img.onerror = () => alert("No se pudo abrir la imagen.");
-    img.src = URL.createObjectURL(file);
+    await new Promise((res) => {
+      img.onload = async () => { state.img = img; await startEditor(); res(); };
+      img.onerror = () => { alert("No se pudo abrir la imagen."); res(); };
+      img.src = URL.createObjectURL(file);
+    });
   }
   function showLoading(on) { dz.querySelector(".dz-msg").textContent = on ? "Abriendo archivo…" : ""; }
   let flashT;
