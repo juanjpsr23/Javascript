@@ -100,25 +100,34 @@
     const full = mk(w, h); full.getContext("2d").putImageData(id, 0, 0);
     const small = mk(sw, sh), sx = small.getContext("2d", { willReadFrequently: true });
     sx.drawImage(full, 0, 0, sw, sh);
-    const a = sx.getImageData(0, 0, sw, sh).data, L = new Float32Array(sw * sh);
-    for (let p = 0; p < L.length; p++) L[p] = (a[p * 4] * 0.3 + a[p * 4 + 1] * 0.59 + a[p * 4 + 2] * 0.11) / 255;
-    const thr = 0.86 - 0.08 * k, rad = Math.max(3, Math.round(Math.max(sw, sh) / 26)), cand = [];
-    for (let y = 1; y < sh - 1; y++) for (let x = 1; x < sw - 1; x++) {
-      const v = L[y * sw + x]; if (v < thr) continue;
-      let peak = true;
-      for (let yy = Math.max(0, y - rad); yy <= Math.min(sh - 1, y + rad) && peak; yy++)
-        for (let xx = Math.max(0, x - rad); xx <= Math.min(sw - 1, x + rad); xx++) {
-          const u = L[yy * sw + xx]; if (u > v || (u === v && yy * sw + xx < y * sw + x)) { peak = false; break; } }
-      if (peak) {   // tiene que ser un punto: mucho más brillante que su alrededor
-        let ring = 0; const rr = rad * 1.6;
-        for (let t = 0; t < 8; t++) { const xx = Math.round(x + Math.cos(t * 0.785) * rr), yy = Math.round(y + Math.sin(t * 0.785) * rr);
-          ring += L[Math.min(sh - 1, Math.max(0, yy)) * sw + Math.min(sw - 1, Math.max(0, xx))]; }
-        if (v - ring / 8 < 0.3) peak = false;
+    const a = sx.getImageData(0, 0, sw, sh).data, L = new Float32Array(sw * sh), M = new Float32Array(sw * sh);
+    for (let p = 0; p < L.length; p++) { L[p] = (a[p * 4] * 0.3 + a[p * 4 + 1] * 0.59 + a[p * 4 + 2] * 0.11) / 255; M[p] = Math.max(a[p * 4], a[p * 4 + 1], a[p * 4 + 2]) / 255; }
+    // Solo fuentes de luz reales: zonas QUEMADAS (casi 255), pequeñas y compactas, rodeadas de oscuridad.
+    // Paredes, camisetas o cielos blancos son manchas grandes o sin contraste alrededor → se descartan.
+    const thr = 0.975, seen = new Uint8Array(sw * sh), cand = [], maxArea = sw * sh * 0.0025, stack = [];
+    for (let s0 = 0; s0 < L.length; s0++) {
+      if (seen[s0] || M[s0] < thr || L[s0] < 0.9) continue;
+      let area = 0, cx = 0, cy = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, best = 0, bp = s0;
+      stack.push(s0); seen[s0] = 1;
+      while (stack.length) {
+        const p = stack.pop(), x = p % sw, y = (p / sw) | 0; area++; cx += x; cy += y;
+        if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (L[p] > best) { best = L[p]; bp = p; }
+        for (const q of [p - 1, p + 1, p - sw, p + sw]) { if (q < 0 || q >= L.length || seen[q] || Math.abs((q % sw) - x) > 1) continue; if (M[q] >= thr && L[q] >= 0.9) { seen[q] = 1; stack.push(q); } }
       }
-      if (peak) cand.push({ x: (x + 0.5) / S, y: (y + 0.5) / S, v, c: [a[(y * sw + x) * 4], a[(y * sw + x) * 4 + 1], a[(y * sw + x) * 4 + 2]] });
+      if (area > maxArea) continue;                                   // mancha blanca grande: no es un bombillo
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
+      if (Math.max(bw, bh) / Math.min(bw, bh) > 3 || area / (bw * bh) < 0.35) continue;   // forma de punto, no línea ni borde
+      cx /= area; cy /= area;
+      const r = Math.max(bw, bh) / 2 + 2; let ring = 0, n = 0;
+      for (const rr of [r * 2, r * 3.2]) for (let t = 0; t < 12; t++) {
+        const xx = Math.round(cx + Math.cos(t * 0.5236) * rr), yy = Math.round(cy + Math.sin(t * 0.5236) * rr);
+        if (xx < 0 || yy < 0 || xx >= sw || yy >= sh) continue; ring += L[yy * sw + xx]; n++; }
+      if (!n || ring / n > 0.45) continue;              // alrededor tiene que estar oscuro (luz de show / reflector)
+      const v = Math.min(1, 0.6 + Math.sqrt(area) / 8 + (0.5 - ring / n) * 0.5);
+      cand.push({ x: (cx + 0.5) / S, y: (cy + 0.5) / S, v, c: [a[bp * 4], a[bp * 4 + 1], a[bp * 4 + 2]] });
     }
     cand.sort((p, q) => q.v - p.v);
-    const stars = cand.slice(0, Math.round(6 + 20 * k));
+    const stars = cand.slice(0, Math.round(3 + 9 * k));
     if (!stars.length) return;
     // 2) dibujar los rayos
     const lay = mk(w, h), g = lay.getContext("2d", { willReadFrequently: true });
@@ -126,7 +135,7 @@
     const diag = Math.hypot(w, h), ang = -0.05, lw = Math.max(1, diag / 1400);
     const warm = (c, al) => `rgba(${Math.min(255, c[0] + 40)},${Math.min(255, c[1] + 10)},${Math.max(0, c[2] - 30)},${al})`;
     stars.forEach((s, i) => {
-      const str = Math.min(1, (s.v - thr) / (1 - thr) + 0.25), len = diag * (0.1 + 0.4 * k) * (0.35 + 0.65 * str) * (i < 5 ? 1 : 0.55);
+      const str = Math.min(1, s.v), len = diag * (0.1 + 0.4 * k) * (0.35 + 0.65 * str) * (i < 5 ? 1 : 0.55);
       for (let r = 0; r < 4; r++) {
         const t = ang + r * Math.PI / 2, ex = s.x + Math.cos(t) * len, ey = s.y + Math.sin(t) * len;
         const gr = g.createLinearGradient(s.x, s.y, ex, ey);
