@@ -112,14 +112,9 @@
     g.drawImage(base, 0, 0);
     const diag = Math.hypot(w, h), step = diag * (P.dist / 100) * 0.12, a = P.ang * Math.PI / 180;
     const src = P.blur > 0 ? softBlur(base, diag / 1400 * (1 + P.blur * 0.25)) : base;
-    const tints = ["255,40,40", "40,255,90", "60,110,255"];
     for (let i = P.n; i >= 1; i--) {
-      const alpha = k * Math.pow(1 - P.fade / 110, i - 1) * (P.mode === "rgb" ? 1 : 0.85);
-      let layer = src;
-      if (P.mode === "rgb") {   // cada copia de un color (separación RGB)
-        const t = document.createElement("canvas"); t.width = w; t.height = h; const tg = t.getContext("2d");
-        tg.drawImage(src, 0, 0); tg.globalCompositeOperation = "multiply"; tg.fillStyle = `rgb(${tints[(i - 1) % 3]})`; tg.fillRect(0, 0, w, h); layer = t;
-      }
+      const alpha = k * Math.pow(1 - P.fade / 110, i - 1) * 0.85;
+      const layer = src;
       g.save(); g.globalAlpha = alpha;
       g.globalCompositeOperation = P.mode === "normal" ? "source-over" : P.mode === "aclarar" ? "lighten" : "screen";
       if (P.mode === "zoom") { const sc = 1 + i * step / diag * 1.6; g.translate(w / 2, h / 2); g.scale(sc, sc); g.translate(-w / 2, -h / 2); g.drawImage(layer, 0, 0); }
