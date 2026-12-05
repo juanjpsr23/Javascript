@@ -276,3 +276,7 @@ body.adjusting #curveCanvas { box-shadow:none; }
 .tex-row .chip.on .tex-thumb { box-shadow:0 0 0 2px var(--accent); }
 
 #glTmp{background:linear-gradient(90deg,#3a8dff,#ddd 50%,#ffa23a)!important;border-radius:4px;height:6px}
+
+#stTabs{margin:6px 0 2px}
+.st-grp{animation:stIn .18s ease-out}
+@keyframes stIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}

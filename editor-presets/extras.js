@@ -100,7 +100,10 @@
     const S = 360 / Math.max(w, h), sw = Math.max(8, Math.round(w * S)), sh = Math.max(8, Math.round(h * S));
     const full = mk(w, h); full.getContext("2d").putImageData(id, 0, 0);
     const small = mk(sw, sh), sx = small.getContext("2d", { willReadFrequently: true });
-    sx.drawImage(full, 0, 0, sw, sh);
+    // reducir por pasos (a la mitad cada vez) para que el resultado no dependa del tamaño de la foto
+    let dsrc = full, cw = w, ch = h;
+    while (cw / 2 > sw) { const nw = Math.round(cw / 2), nh = Math.round(ch / 2), t = mk(nw, nh), tx = t.getContext("2d"); tx.imageSmoothingQuality = "high"; tx.drawImage(dsrc, 0, 0, nw, nh); dsrc = t; cw = nw; ch = nh; }
+    sx.imageSmoothingQuality = "high"; sx.drawImage(dsrc, 0, 0, sw, sh);
     const a = sx.getImageData(0, 0, sw, sh).data, L = new Float32Array(sw * sh), M = new Float32Array(sw * sh);
     for (let p = 0; p < L.length; p++) { L[p] = (a[p * 4] * 0.3 + a[p * 4 + 1] * 0.59 + a[p * 4 + 2] * 0.11) / 255; M[p] = Math.max(a[p * 4], a[p * 4 + 1], a[p * 4 + 2]) / 255; }
     // normalizar por la luz más fuerte de la foto (reflectores que no llegan a 255 también cuentan)
@@ -383,6 +386,12 @@
   [["stMin", "min"], ["stCount", "count"], ["stRot", "rot"], ["stOp", "op"], ["stBlur", "blur"]].forEach(([id, key]) => $(id).addEventListener("input", (e) => {
     const o = app().state.fx2.stars; if (!o) return; app().remember(); o[key] = +e.target.value; $(id + "Out").textContent = e.target.value; refresh(); }));
   $("stModes").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.mode = t.dataset.mode; MoreFx.render("stars"); refresh(); }));
+  // sub-menús desplegables de Estrellas: tocar abre; tocar el abierto lo cierra
+  let stOpen = null;
+  const stShow = () => { document.querySelectorAll("#stTabs .tab").forEach((t) => t.classList.toggle("active", t.dataset.g === stOpen));
+    document.querySelectorAll(".st-grp").forEach((g) => (g.hidden = g.dataset.g !== stOpen)); };
+  document.querySelectorAll("#stTabs .tab").forEach((t) => (t.onclick = () => { stOpen = stOpen === t.dataset.g ? null : t.dataset.g; stShow(); document.querySelectorAll(".st-grp input[type=range]").forEach((r) => window.fillSlider(r)); }));
+  stShow();
   window.MoreFx = {
     apply, applyTextures, fisheye: fisheyeFx,
     render(sel) {   // devuelve true si muestra su panel
