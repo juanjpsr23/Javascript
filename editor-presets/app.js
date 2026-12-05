@@ -219,7 +219,19 @@
 
   // ---- Herramientas ----
   let tool = "presets";
+  // ---- Panel deslizable: arrastrar la rayita hacia abajo lo esconde para ver bien la foto ----
+  const gz = $("grabZone"); let gy = null, gmoved = false;
+  const setMin = (on) => { document.body.classList.toggle("sheet-min", on); };
+  gz.addEventListener("pointerdown", (e) => { gy = e.clientY; gmoved = false; gz.setPointerCapture(e.pointerId); });
+  gz.addEventListener("pointermove", (e) => { if (gy === null) return; const d = e.clientY - gy;
+    if (Math.abs(d) > 8) gmoved = true;
+    if (!document.body.classList.contains("sheet-min") && d > 0) $("dock").style.transform = `translateY(${Math.min(d, 200)}px)`; });
+  gz.addEventListener("pointerup", (e) => { if (gy === null) return; const d = e.clientY - gy; gy = null; $("dock").style.transform = "";
+    const min = document.body.classList.contains("sheet-min");
+    if (!gmoved) setMin(!min); else if (d > 40) setMin(true); else if (d < -30) setMin(false); });
+  gz.addEventListener("pointercancel", () => { gy = null; $("dock").style.transform = ""; });
   function openTool(name) {
+    setMin(false);
     if (tool === "recortar" && name !== "recortar") closeCrop();
     if (document.body.classList.contains("curving")) { document.body.classList.remove("curving"); $("curveBox").hidden = true; }
     tool = name;

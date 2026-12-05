@@ -340,3 +340,12 @@ body.erasing .frame::after{content:"Toca una estrella para quitarla";position:ab
 body.curving .sheet { display:none; }
 .pane[data-pane="ajustes"] { background:rgba(22,22,24,.82); border-radius:14px 14px 0 0; }
 .pane[data-pane="ajustes"] *, .curve-bar * { text-shadow:none; }
+
+/* ---- Panel deslizable ---- */
+.grab-zone { padding:6px 0 6px; margin-top:-6px; cursor:grab; touch-action:none; }
+.grab-zone .grab { margin:0 auto; width:44px; }
+.grab-hint { display:none; text-align:center; font-size:11px; color:rgba(255,255,255,.7); margin-top:6px; }
+.dock { transition:transform .2s ease; }
+body.sheet-min .sheet > :not(.grab-zone) { display:none !important; }
+body.sheet-min .grab-hint { display:block; }
+body.sheet-min .sheet { padding-bottom:6px; background:rgba(14,14,16,.7); }
