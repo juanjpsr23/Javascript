@@ -71,7 +71,7 @@
 
   // =================== EFECTOS EXTRA ===================
   const FX = {
-    stars: { label: "Estrellas", amount: 60, extra: { min: 75, count: 12, rot: 0, mode: "simple", op: 100, blur: 0 } },
+    stars: { label: "Estrellas", amount: 60, extra: { min: 75, count: 12, rot: 0, mode: "simple", op: 100, blur: 0, protect: true } },
     fisheye: { label: "Ojo de pez", amount: 40 },
     halation: { label: "Halación", amount: 60 },
     split: { label: "Dispersión RGB", amount: 40 },
@@ -126,6 +126,28 @@
         const xx = Math.round(cx + Math.cos(t * 0.5236) * rr), yy = Math.round(cy + Math.sin(t * 0.5236) * rr);
         if (xx < 0 || yy < 0 || xx >= sw || yy >= sh) continue; ring += L[yy * sw + xx]; n++; }
       if (!n || ring / n > ringMax) continue;              // alrededor tiene que estar oscuro (luz de show / reflector)
+      // Proteger personas: mirar la vecindad (piel o tela clara alrededor = está sobre una persona)
+      if (P.protect !== false) {
+        let skin = 0, cloth = 0, m = 0; const R2 = Math.max(4, r * 3.5);
+        for (let yy = Math.max(0, Math.round(cy - R2)); yy <= Math.min(sh - 1, Math.round(cy + R2)); yy++)
+          for (let xx = Math.max(0, Math.round(cx - R2)); xx <= Math.min(sw - 1, Math.round(cx + R2)); xx++) {
+            const dd = Math.hypot(xx - cx, yy - cy); if (dd < r * 1.3 || dd > R2) continue;
+            const q = (yy * sw + xx) * 4, R = a[q], G = a[q + 1], B = a[q + 2], mx = Math.max(R, G, B), mn = Math.min(R, G, B); m++;
+            if (R > 60 && R > G && G > B && R - B > 20 && (mx - mn) / mx < 0.6 && (mx - mn) / mx > 0.12) skin++;          // tono de piel
+            else if (mx > 110) cloth++;                                                                                     // superficie clara (tela, camiseta)                                                             // tela clara / blanca
+          }
+        const fs = skin / m, fc = cloth / m;
+        // en piel: nunca. En tela: solo si es un brillo diminuto y muy nítido (joyería, aretes, correa)
+        if (fs > 0.15) continue;
+        const tiny = area <= 3 && best - ring / n > 0.4;
+        if (fc > 0.25 && !tiny) continue;
+        // superficie iluminada (no fuente de luz): alrededor claro y sin halo que se apague con la distancia
+        if (!tiny && ring / n > 0.3) {
+          const at = (rr) => { let su = 0, k2 = 0; for (let t = 0; t < 12; t++) { const xx = Math.round(cx + Math.cos(t * 0.5236) * rr), yy = Math.round(cy + Math.sin(t * 0.5236) * rr);
+            if (xx >= 0 && yy >= 0 && xx < sw && yy < sh) { su += L[yy * sw + xx]; k2++; } } return k2 ? su / k2 : 0; };
+          if (at(r * 1.5) - at(r * 4) < 0.18) continue;
+        }
+      }
       const v = Math.min(1, 0.6 + Math.sqrt(area) / 8 + (0.5 - ring / n) * 0.5);
       cand.push({ x: (cx + 0.5) / S, y: (cy + 0.5) / S, v, c: [a[bp * 4], a[bp * 4 + 1], a[bp * 4 + 2]] });
     }
