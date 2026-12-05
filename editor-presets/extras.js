@@ -71,7 +71,7 @@
 
   // =================== EFECTOS EXTRA ===================
   const FX = {
-    stars: { label: "Estrellas", amount: 60 },
+    stars: { label: "Estrellas", amount: 60, extra: { min: 0, count: 12, rot: 0, dbl: false } },
     fisheye: { label: "Ojo de pez", amount: 40 },
     halation: { label: "Halación", amount: 60 },
     split: { label: "Dispersión RGB", amount: 40 },
@@ -92,7 +92,8 @@
   }
 
   // ---- Estrellas: cada punto de luz fuerte lanza rayos largos con borde arcoíris (filtro star) ----
-  function starFx(id, k) {
+  function starFx(id, k, o = {}) {
+    const P = Object.assign({ min: 0, count: 12, rot: 0, dbl: false }, o);
     const { width: w, height: h, data: d } = id;
     const mk = (W, H) => { const c = document.createElement("canvas"); c.width = W; c.height = H; return c; };
     // 1) buscar puntos de luz en una versión pequeña
@@ -127,41 +128,46 @@
       cand.push({ x: (cx + 0.5) / S, y: (cy + 0.5) / S, v, c: [a[bp * 4], a[bp * 4 + 1], a[bp * 4 + 2]] });
     }
     cand.sort((p, q) => q.v - p.v);
-    const stars = cand.slice(0, Math.round(3 + 9 * k));
+    // iluminación mínima: quita las estrellas de las luces menos fuertes
+    const cut = 0.6 + 0.42 * P.min / 100;
+    const stars = cand.filter((c) => c.v >= cut).slice(0, Math.max(1, Math.round(P.count)));
     if (!stars.length) return;
     // 2) dibujar los rayos
     const lay = mk(w, h), g = lay.getContext("2d", { willReadFrequently: true });
     g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter";
-    const diag = Math.hypot(w, h), ang = -0.05, lw = Math.max(1, diag / 1400);
+    const diag = Math.hypot(w, h), ang = -0.05 + P.rot * Math.PI / 180, lw = Math.max(1, diag / 1400);
     const warm = (c, al) => `rgba(${Math.min(255, c[0] + 40)},${Math.min(255, c[1] + 10)},${Math.max(0, c[2] - 30)},${al})`;
+    // rayo como cuña: ancho en el centro, se afina hasta desaparecer (más real que una línea)
+    const ray = (s, t, len, wid, str) => {
+      const ex = s.x + Math.cos(t) * len, ey = s.y + Math.sin(t) * len, nx = -Math.sin(t) * wid, ny = Math.cos(t) * wid;
+      const gr = g.createLinearGradient(s.x, s.y, ex, ey);
+      gr.addColorStop(0, `rgba(255,248,230,${0.75 * str})`);
+      gr.addColorStop(0.08, warm(s.c, 0.5 * str));
+      gr.addColorStop(0.24, `rgba(255,170,90,${0.3 * str})`);
+      gr.addColorStop(0.36, `rgba(140,215,240,${0.24 * str})`);
+      gr.addColorStop(0.46, `rgba(200,140,230,${0.16 * str})`);
+      gr.addColorStop(0.62, `rgba(255,140,60,${0.12 * str})`);
+      gr.addColorStop(1, "rgba(255,120,40,0)");
+      g.fillStyle = gr; g.beginPath(); g.moveTo(s.x + nx, s.y + ny); g.lineTo(ex, ey); g.lineTo(s.x - nx, s.y - ny); g.closePath(); g.fill();
+    };
     stars.forEach((s, i) => {
-      const str = Math.min(1, s.v), len = diag * (0.1 + 0.4 * k) * (0.35 + 0.65 * str) * (i < 5 ? 1 : 0.55);
-      for (let r = 0; r < 4; r++) {
-        const t = ang + r * Math.PI / 2, ex = s.x + Math.cos(t) * len, ey = s.y + Math.sin(t) * len;
-        const gr = g.createLinearGradient(s.x, s.y, ex, ey);
-        gr.addColorStop(0, `rgba(255,248,230,${0.85 * str})`);
-        gr.addColorStop(0.1, warm(s.c, 0.6 * str));
-        gr.addColorStop(0.24, `rgba(255,170,90,${0.4 * str})`);     // ámbar
-        gr.addColorStop(0.34, `rgba(140,215,240,${0.32 * str})`);   // cian suave
-        gr.addColorStop(0.42, `rgba(200,140,230,${0.22 * str})`);   // violeta
-        gr.addColorStop(0.58, `rgba(255,140,60,${0.2 * str})`);     // naranja
-        gr.addColorStop(1, "rgba(255,120,40,0)");
-        g.strokeStyle = gr; g.lineCap = "round";
-        g.lineWidth = lw * (1.2 + 2.2 * str); g.beginPath(); g.moveTo(s.x, s.y); g.lineTo(ex, ey); g.stroke();
-      }
+      const str = Math.min(1, s.v), len = diag * (0.1 + 0.4 * k) * (0.35 + 0.65 * str) * (i < 5 ? 1 : 0.6), wid = lw * (1.2 + 2.4 * str);
+      for (let r = 0; r < 4; r++) ray(s, ang + r * Math.PI / 2, len, wid, str);
+      if (P.dbl) for (let r = 0; r < 4; r++) ray(s, ang + Math.PI / 4 + r * Math.PI / 2, len * 0.6, wid * 0.7, str * 0.75);   // segunda cruz en diagonal
     });
-    // 3) suavizar: copia desenfocada (halo del rayo) + resplandor del punto
+    // suavizar: rayos difuminados + halo amplio, para que se fundan con la foto
     const soft = mk(w, h), sg = soft.getContext("2d");
-    sg.filter = `blur(${lw * 5}px)`; sg.drawImage(lay, 0, 0);
-    g.filter = `blur(${lw * 0.6}px)`; g.globalAlpha = 1; g.drawImage(lay, 0, 0); g.filter = "none";
-    g.globalAlpha = 1.3 > 1 ? 1 : 1; g.drawImage(soft, 0, 0); g.drawImage(soft, 0, 0); g.globalAlpha = 1;
-    stars.slice(0, 14).forEach((s) => {
+    sg.filter = `blur(${lw * 7}px)`; sg.drawImage(lay, 0, 0);
+    const base = mk(w, h), bg2 = base.getContext("2d"); bg2.filter = `blur(${lw * 1.4}px)`; bg2.drawImage(lay, 0, 0);
+    g.globalCompositeOperation = "source-over"; g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter";
+    g.globalAlpha = 0.85; g.drawImage(base, 0, 0); g.globalAlpha = 1; g.drawImage(soft, 0, 0); g.drawImage(soft, 0, 0);
+    stars.forEach((s) => {
       const r = diag * (0.03 + 0.06 * k), gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
-      gr.addColorStop(0, warm(s.c, 0.55)); gr.addColorStop(0.3, warm(s.c, 0.18)); gr.addColorStop(1, "rgba(0,0,0,0)");
+      gr.addColorStop(0, warm(s.c, 0.5)); gr.addColorStop(0.25, warm(s.c, 0.16)); gr.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = gr; g.fillRect(s.x - r, s.y - r, r * 2, r * 2);
     });
-    const o = g.getImageData(0, 0, w, h).data;
-    for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - o[i + j] / 255);
+    const ov = g.getImageData(0, 0, w, h).data;
+    for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - ov[i + j] / 255);
   }
 
   // ---- Ojo de pez: bola un poco abombada que se funde con el fondo (eco borroso del círculo + negro con grano) ----
@@ -214,7 +220,7 @@
   function apply(id, st) {
     const { width: w, height: h, data: d } = id, n = w * h;
     const on = (k) => st[k] && st[k].on, amt = (k) => st[k].amount / 100;
-    if (on("stars")) starFx(id, amt("stars"));
+    if (on("stars")) starFx(id, amt("stars"), st.stars);
     if (on("halation")) {
       const m = new Float32Array(n);
       for (let p = 0; p < n; p++) { const l = (d[p * 4] * .3 + d[p * 4 + 1] * .6 + d[p * 4 + 2] * .1) / 255; m[p] = Math.max(0, l - 0.72) / 0.28; }
@@ -311,7 +317,7 @@
     b.innerHTML = k.startsWith("tex_") ? `<span class="tex-thumb" style="background-image:url(${TEX[k.slice(4)].file}?v=1)"></span>${f.label}` : `<span>${{ stars: "✶", fisheye: "◉", halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
     b.onclick = () => {
       const st = app().state; app().remember();
-      st.fx2[k] = st.fx2[k] || { on: false, amount: f.amount };
+      st.fx2[k] = st.fx2[k] || Object.assign({ on: false, amount: f.amount }, f.extra || {});
       if (k.startsWith("tex_")) {
         // texturas: un toque la pone, otro toque la quita; máximo 2 a la vez
         if (st.fx2[k].on) { st.fx2[k].on = false; delete st.fx2[k].t; app().fxSelect(null); }
@@ -334,6 +340,9 @@
     const k = $("sfBody").dataset.k, st = app().state; if (!k) return;
     app().remember(); st.fx2[k].amount = +e.target.value; $("sfAmtOut").textContent = e.target.value; refresh();
   });
+  [["stMin", "min"], ["stCount", "count"], ["stRot", "rot"]].forEach(([id, key]) => $(id).addEventListener("input", (e) => {
+    const o = app().state.fx2.stars; if (!o) return; app().remember(); o[key] = +e.target.value; $(id + "Out").textContent = e.target.value; refresh(); }));
+  $("stDbl").onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.dbl = !o.dbl; MoreFx.render("stars"); refresh(); };
   window.MoreFx = {
     apply, applyTextures, fisheye: fisheyeFx,
     render(sel) {   // devuelve true si muestra su panel
@@ -344,6 +353,10 @@
       $("sfBody").hidden = !show;
       if (show) { $("sfBody").dataset.k = sel; $("sfName").textContent = FX[sel].label + " · cantidad";
         $("sfAmt").value = st[sel].amount; $("sfAmtOut").textContent = st[sel].amount; window.fillSlider($("sfAmt")); }
+      $("stBody").hidden = !(show && sel === "stars");
+      if (show && sel === "stars") { const o = st.stars;
+        [["stMin", "min", 0], ["stCount", "count", 12], ["stRot", "rot", 0]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
+        $("stDbl").classList.toggle("on", !!o.dbl); $("stDbl").setAttribute("aria-pressed", !!o.dbl); }
       return show;
     },
   };
