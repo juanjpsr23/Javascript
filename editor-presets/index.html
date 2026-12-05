@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=45" />
+  <link rel="stylesheet" href="styles.css?v=46" />
 </head>
 <body>
   <!-- ===== Inicio: galería y creadores ===== -->
@@ -40,14 +40,15 @@
     <div class="home-view" data-view="camara" hidden>
       <div class="cam">
         <div class="cam-view"><video id="camVideo" playsinline muted autoplay></video><canvas id="camShot" hidden></canvas>
-          <span class="cam-badge">☀ Golden Hour</span><p class="cam-msg" id="camMsg">Toca “Abrir cámara” para empezar</p></div>
+          <span class="cam-badge" id="camBadge">📸 Desechable 35mm</span><p class="cam-msg" id="camMsg">Toca “Abrir cámara” para empezar</p></div>
+        <div class="cam-list" id="camList"></div>
         <div class="cam-ctrl">
           <button type="button" class="cam-side" id="camFlip" aria-label="Cambiar cámara" hidden>⟲</button>
           <button type="button" class="cam-shutter" id="camShutter" aria-label="Tomar foto" hidden></button>
           <button type="button" class="btn" id="camStart">Abrir cámara</button>
           <label class="cam-side cam-alt" title="Usar la app de cámara del teléfono">📷<input type="file" id="camInput" accept="image/*" capture="environment" hidden></label>
         </div>
-        <p class="cam-note">La foto se abre en el editor con el preset Golden Hour ya aplicado.</p>
+        <p class="cam-note">Cada cámara simula el color y la textura de una cámara antigua. La foto se “revela” al tomarla y se abre en el editor.</p>
       </div>
     </div>
     <div class="home-view" data-view="creadores" hidden>
@@ -217,11 +218,12 @@
     </div>
   </section>
 
-  <script src="presets.js?v=45"></script>
-  <script src="raw.js?v=45"></script>
-  <script src="lightroom.js?v=45"></script>
-  <script src="app.js?v=45"></script>
-  <script src="admin.js?v=45"></script>
-  <script src="extras.js?v=45"></script>
+  <script src="presets.js?v=46"></script>
+  <script src="raw.js?v=46"></script>
+  <script src="lightroom.js?v=46"></script>
+  <script src="app.js?v=46"></script>
+  <script src="admin.js?v=46"></script>
+  <script src="cameras.js?v=46"></script>
+  <script src="extras.js?v=46"></script>
 </body>
 </html>

@@ -484,10 +484,17 @@
       $("camMsg").textContent = "No se pudo abrir la cámara aquí. Usa el botón 📷 para tomar la foto con la cámara del teléfono.";
     }
   }
-  async function openWithGolden(file) {
-    const app = window.EditorApp; await app.loadFile(file);
-    const g = window.PRESETS.find((p) => /golden/i.test(p.name));
-    if (g) { app.state.preset = g; app.rebuildPresets && app.rebuildPresets(); await app.updatePreview(); }
+  // elegir cámara vintage
+  let camKey = "desechable";
+  const camPick = (k) => { camKey = k; const C = VintageCams.CAMS[k]; $("camVideo").style.filter = C.css; $("camBadge").textContent = `${C.icon} ${C.name}`;
+    document.querySelectorAll("#camList .chip").forEach((b) => b.classList.toggle("active", b.dataset.k === k)); };
+  Object.entries(VintageCams.CAMS).forEach(([k, C]) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.k = k;
+    b.innerHTML = `<span>${C.icon}</span>${C.name}`; b.onclick = () => camPick(k); $("camList").appendChild(b); });
+  camPick(camKey);
+  // revelar con la cámara elegida y abrir en el editor
+  function openDeveloped(canvas) {
+    const out = VintageCams.develop(canvas, camKey);
+    out.toBlob((b) => window.EditorApp.loadFile(new File([b], `${camKey}-${Date.now()}.jpg`, { type: "image/jpeg" })), "image/jpeg", 0.95);
   }
   $("camStart").onclick = camStart;
   $("camFlip").onclick = () => { camFacing = camFacing === "environment" ? "user" : "environment"; camStart(); };
@@ -495,9 +502,10 @@
     const v = $("camVideo"), c = $("camShot"); c.width = v.videoWidth; c.height = v.videoHeight;
     const g = c.getContext("2d"); if (camFacing === "user") { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(v, 0, 0);
     document.body.classList.add("cam-flash"); setTimeout(() => document.body.classList.remove("cam-flash"), 180);
-    c.toBlob((b) => { camStop(); openWithGolden(new File([b], `camara-${Date.now()}.jpg`, { type: "image/jpeg" })); }, "image/jpeg", 0.95);
+    camStop(); openDeveloped(c);
   };
-  $("camInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (f) openWithGolden(f); };
+  $("camInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
+    const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); openDeveloped(c); }; im.src = URL.createObjectURL(f); };
 
   // =================== CREADORES (maqueta) ===================
   const CREATORS = [
