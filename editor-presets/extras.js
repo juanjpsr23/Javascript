@@ -352,6 +352,16 @@
     t_rayado: { label: "Rayado", file: "textures/tex-rayado.jpg", mode: "screen", amount: 70 },
     t_granoluz: { label: "Grano de luz", file: "textures/tex-grano-luz.jpg", mode: "screen", amount: 45 },
     t_papel: { label: "Papel", file: "textures/tex-papel.jpg", mode: "multiply", amount: 80 },
+    // texturas del usuario (escaladas a 4K). center: se centra su tono en gris medio para no oscurecer/aclarar toda la foto
+    u_grano: { label: "Grano negro", file: "textures/tex-grano-negro.jpg", mode: "soft", center: 1, amount: 70 },
+    u_espiral: { label: "Espiral", file: "textures/tex-espiral.jpg", mode: "soft", center: 1, amount: 45 },
+    u_placa: { label: "Placa", file: "textures/tex-placa.jpg", mode: "multiply", amount: 85 },
+    u_scan: { label: "Escáner", file: "textures/tex-scan.jpg", mode: "soft", center: 0.6, amount: 70 },
+    u_quemada: { label: "Quemada", file: "textures/tex-quemada.jpg", mode: "overlay", center: 0.5, amount: 70 },
+    u_trazos: { label: "Trazos", file: "textures/tex-trazos.jpg", mode: "screen", amount: 85 },
+    u_rollo: { label: "Rollo", file: "textures/tex-rollo.jpg", mode: "overlay", center: 0.5, amount: 70 },
+    u_cortinas: { label: "Cortinas", file: "textures/tex-cortinas.jpg", mode: "soft", center: 0.5, amount: 75 },
+    u_humo: { label: "Humo", file: "textures/tex-humo.jpg", mode: "screen", amount: 80 },
   };
   const texCache = {};
   const loadTex = (k) => texCache[k] || (texCache[k] = new Promise((ok, no) => { const im = new Image(); im.onload = () => ok(im); im.onerror = no; im.src = TEX[k].file + "?v=1"; }));
@@ -369,10 +379,15 @@
     for (const k of Object.keys(TEX)) {
       const t = st["tex_" + k]; if (!t || !t.on) continue;
       let im; try { im = await loadTex(k); } catch (e) { continue; }
-      const L = texLayer(im, w, h, TEX[k].norot), a = t.amount / 100, mode = TEX[k].mode;
+      const L = texLayer(im, w, h, TEX[k].norot), a = t.amount / 100, mode = TEX[k].mode, cen = TEX[k].center || 0;
+      const off = [0, 0, 0];
+      if (cen) { const m = [0, 0, 0]; let n = 0; for (let i = 0; i < L.length; i += 64) { m[0] += L[i]; m[1] += L[i + 1]; m[2] += L[i + 2]; n++; }
+        for (let j = 0; j < 3; j++) off[j] = (0.5 - m[j] / n / 255) * cen; }
       for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) {
-        const b = d[i + j] / 255, s = L[i + j] / 255;
-        const r = mode === "screen" ? 1 - (1 - b) * (1 - s) : mode === "multiply" ? b * s : (b < 0.5 ? 2 * b * s : 1 - 2 * (1 - b) * (1 - s));
+        const b = d[i + j] / 255, s = Math.min(1, Math.max(0, L[i + j] / 255 + off[j]));
+        const r = mode === "screen" ? 1 - (1 - b) * (1 - s) : mode === "multiply" ? b * s
+          : mode === "soft" ? (s < 0.5 ? b - (1 - 2 * s) * b * (1 - b) : b + (2 * s - 1) * ((b < 0.25 ? ((16 * b - 12) * b + 4) * b : Math.sqrt(b)) - b))
+          : (b < 0.5 ? 2 * b * s : 1 - 2 * (1 - b) * (1 - s));
         d[i + j] = (b + (r - b) * a) * 255;
       }
     }
@@ -383,7 +398,8 @@
   const texRow = document.createElement("div"); texRow.className = "tex-grid"; texRow.hidden = true;
   const TEX_GROUPS = [["luces", "Luces"], ["ruido", "Ruido y grano"], ["desgaste", "Desgaste y papel"]];
   const groupOf = (k) => ({ l_cristal: "luces", l_arcoiris: "luces", l_azul: "luces", l_pelicula: "luces",
-    t_granoluz: "ruido" }[k] || "desgaste");
+    t_granoluz: "ruido",
+    u_trazos: "luces", u_humo: "luces", u_grano: "ruido", u_espiral: "ruido", u_scan: "ruido" }[k] || "desgaste");
   const subTabs = document.createElement("div"); subTabs.className = "tabs center tex-sub";
   const groups = {};
   TEX_GROUPS.forEach(([g, t], n) => {
