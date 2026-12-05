@@ -71,7 +71,7 @@
 
   // =================== EFECTOS EXTRA ===================
   const FX = {
-    stars: { label: "Estrellas", amount: 60, extra: { min: 0, count: 12, rot: 0, dbl: false } },
+    stars: { label: "Estrellas", amount: 60, extra: { min: 0, count: 12, rot: 0, mode: "simple", op: 100, blur: 0 } },
     fisheye: { label: "Ojo de pez", amount: 40 },
     halation: { label: "Halación", amount: 60 },
     split: { label: "Dispersión RGB", amount: 40 },
@@ -137,37 +137,38 @@
     g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter";
     const diag = Math.hypot(w, h), ang = -0.05 + P.rot * Math.PI / 180, lw = Math.max(1, diag / 1400);
     const warm = (c, al) => `rgba(${Math.min(255, c[0] + 40)},${Math.min(255, c[1] + 10)},${Math.max(0, c[2] - 30)},${al})`;
-    // rayo como cuña: ancho en el centro, se afina hasta desaparecer (más real que una línea)
-    const ray = (s, t, len, wid, str) => {
-      const ex = s.x + Math.cos(t) * len, ey = s.y + Math.sin(t) * len, nx = -Math.sin(t) * wid, ny = Math.cos(t) * wid;
-      const gr = g.createLinearGradient(s.x, s.y, ex, ey);
-      gr.addColorStop(0, `rgba(255,248,230,${0.75 * str})`);
-      gr.addColorStop(0.08, warm(s.c, 0.5 * str));
-      gr.addColorStop(0.24, `rgba(255,170,90,${0.3 * str})`);
-      gr.addColorStop(0.36, `rgba(140,215,240,${0.24 * str})`);
-      gr.addColorStop(0.46, `rgba(200,140,230,${0.16 * str})`);
-      gr.addColorStop(0.62, `rgba(255,140,60,${0.12 * str})`);
-      gr.addColorStop(1, "rgba(255,120,40,0)");
-      g.fillStyle = gr; g.beginPath(); g.moveTo(s.x + nx, s.y + ny); g.lineTo(ex, ey); g.lineTo(s.x - nx, s.y - ny); g.closePath(); g.fill();
-    };
     stars.forEach((s, i) => {
-      const str = Math.min(1, s.v), len = diag * (0.1 + 0.4 * k) * (0.35 + 0.65 * str) * (i < 5 ? 1 : 0.6), wid = lw * (1.2 + 2.4 * str);
-      for (let r = 0; r < 4; r++) ray(s, ang + r * Math.PI / 2, len, wid, str);
-      if (P.dbl) for (let r = 0; r < 4; r++) ray(s, ang + Math.PI / 4 + r * Math.PI / 2, len * 0.6, wid * 0.7, str * 0.75);   // segunda cruz en diagonal
+      const str = Math.min(1, s.v), len = diag * (0.1 + 0.4 * k) * (0.35 + 0.65 * str) * (i < 5 ? 1 : 0.55);
+      const mode = P.mode || (P.dbl ? "doble" : "simple"), off = diag * 0.012;
+      const centers = mode === "par" ? [[s.x - off, s.y], [s.x + off, s.y]] : [[s.x, s.y]];
+      for (const [px, py] of centers) for (let r = 0; r < (mode === "doble" ? 8 : 4); r++) {
+        const t = ang + r * Math.PI / 4 * (mode === "doble" ? 1 : 2), ex = px + Math.cos(t) * len, ey = py + Math.sin(t) * len;
+        const gr = g.createLinearGradient(px, py, ex, ey);
+        gr.addColorStop(0, `rgba(255,248,230,${0.85 * str})`);
+        gr.addColorStop(0.1, warm(s.c, 0.6 * str));
+        gr.addColorStop(0.24, `rgba(255,170,90,${0.4 * str})`);     // ámbar
+        gr.addColorStop(0.34, `rgba(140,215,240,${0.32 * str})`);   // cian suave
+        gr.addColorStop(0.42, `rgba(200,140,230,${0.22 * str})`);   // violeta
+        gr.addColorStop(0.58, `rgba(255,140,60,${0.2 * str})`);     // naranja
+        gr.addColorStop(1, "rgba(255,120,40,0)");
+        g.strokeStyle = gr; g.lineCap = "round";
+        g.lineWidth = lw * (1.2 + 2.2 * str); g.beginPath(); g.moveTo(px, py); g.lineTo(ex, ey); g.stroke();
+      }
     });
-    // suavizar: rayos difuminados + halo amplio, para que se fundan con la foto
+    // 3) suavizar: copia desenfocada (halo del rayo) + resplandor del punto
     const soft = mk(w, h), sg = soft.getContext("2d");
-    sg.filter = `blur(${lw * 7}px)`; sg.drawImage(lay, 0, 0);
-    const base = mk(w, h), bg2 = base.getContext("2d"); bg2.filter = `blur(${lw * 1.4}px)`; bg2.drawImage(lay, 0, 0);
-    g.globalCompositeOperation = "source-over"; g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter";
-    g.globalAlpha = 0.85; g.drawImage(base, 0, 0); g.globalAlpha = 1; g.drawImage(soft, 0, 0); g.drawImage(soft, 0, 0);
-    stars.forEach((s) => {
+    sg.filter = `blur(${lw * 5}px)`; sg.drawImage(lay, 0, 0);
+    g.filter = `blur(${lw * 0.6}px)`; g.globalAlpha = 1; g.drawImage(lay, 0, 0); g.filter = "none";
+    g.globalAlpha = 1.3 > 1 ? 1 : 1; g.drawImage(soft, 0, 0); g.drawImage(soft, 0, 0); g.globalAlpha = 1;
+    stars.slice(0, 14).forEach((s) => {
       const r = diag * (0.03 + 0.06 * k), gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
-      gr.addColorStop(0, warm(s.c, 0.5)); gr.addColorStop(0.25, warm(s.c, 0.16)); gr.addColorStop(1, "rgba(0,0,0,0)");
+      gr.addColorStop(0, warm(s.c, 0.55)); gr.addColorStop(0.3, warm(s.c, 0.18)); gr.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = gr; g.fillRect(s.x - r, s.y - r, r * 2, r * 2);
     });
-    const ov = g.getImageData(0, 0, w, h).data;
-    for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - ov[i + j] / 255);
+    let src = lay;
+    if (P.blur > 0) { const bl = mk(w, h), bx = bl.getContext("2d"); bx.filter = `blur(${lw * P.blur * 0.12}px)`; bx.drawImage(lay, 0, 0); src = bl; }   // difuminado
+    const ov = src.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data, op = (P.op ?? 100) / 100;   // opacidad
+    for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - op * ov[i + j] / 255);
   }
 
   // ---- Ojo de pez: bola un poco abombada que se funde con el fondo (eco borroso del círculo + negro con grano) ----
@@ -340,9 +341,9 @@
     const k = $("sfBody").dataset.k, st = app().state; if (!k) return;
     app().remember(); st.fx2[k].amount = +e.target.value; $("sfAmtOut").textContent = e.target.value; refresh();
   });
-  [["stMin", "min"], ["stCount", "count"], ["stRot", "rot"]].forEach(([id, key]) => $(id).addEventListener("input", (e) => {
+  [["stMin", "min"], ["stCount", "count"], ["stRot", "rot"], ["stOp", "op"], ["stBlur", "blur"]].forEach(([id, key]) => $(id).addEventListener("input", (e) => {
     const o = app().state.fx2.stars; if (!o) return; app().remember(); o[key] = +e.target.value; $(id + "Out").textContent = e.target.value; refresh(); }));
-  $("stDbl").onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.dbl = !o.dbl; MoreFx.render("stars"); refresh(); };
+  $("stModes").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.mode = t.dataset.mode; MoreFx.render("stars"); refresh(); }));
   window.MoreFx = {
     apply, applyTextures, fisheye: fisheyeFx,
     render(sel) {   // devuelve true si muestra su panel
@@ -355,8 +356,8 @@
         $("sfAmt").value = st[sel].amount; $("sfAmtOut").textContent = st[sel].amount; window.fillSlider($("sfAmt")); }
       $("stBody").hidden = !(show && sel === "stars");
       if (show && sel === "stars") { const o = st.stars;
-        [["stMin", "min", 0], ["stCount", "count", 12], ["stRot", "rot", 0]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
-        $("stDbl").classList.toggle("on", !!o.dbl); $("stDbl").setAttribute("aria-pressed", !!o.dbl); }
+        [["stMin", "min", 0], ["stCount", "count", 12], ["stRot", "rot", 0], ["stOp", "op", 100], ["stBlur", "blur", 0]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
+        const m = o.mode || (o.dbl ? "doble" : "simple"); $("stModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === m)); }
       return show;
     },
   };
