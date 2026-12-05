@@ -134,6 +134,8 @@
   async function renderInto(canvas, preset, intensity, withFx = false) {
     const ctx = canvas.getContext("2d", { willReadFrequently: true });
     const id = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    // las estrellas van DEBAJO de todo: se pintan sobre la foto original y después entran preset/LUT, ajustes, grano y texturas
+    if (withFx && window.MoreFx && MoreFx.stars) MoreFx.stars(id, state.fx2);
     await applyPreset(id, preset, intensity);
     if (withFx && window.Lightroom) { const lr = adjToLR(); if (lr) Lightroom.process(id, lr, 1); }
     if (withFx && state.glow.on && window.Lightroom) Lightroom.glowLights(id, { amount: state.glow.amount, mode: state.glow.mode || "normal", warmth: state.glow.tint ? (state.glow.warmth ?? -25) : -25 });

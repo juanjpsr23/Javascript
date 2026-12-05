@@ -92,6 +92,16 @@
   }
 
   // ---- Estrellas: cada punto de luz fuerte lanza rayos largos con borde arcoíris (filtro star) ----
+  // desenfoque que funciona en todos los navegadores (Safari no soporta ctx.filter): reducir y volver a ampliar
+  function softBlur(c, r) {
+    const w = c.width, h = c.height, f = Math.max(1, r / 1.5), sw = Math.max(1, Math.round(w / f)), sh = Math.max(1, Math.round(h / f));
+    const a = document.createElement("canvas"); a.width = sw; a.height = sh; const ax = a.getContext("2d"); ax.imageSmoothingQuality = "high";
+    let src = c, cw = w, ch = h;
+    while (cw / 2 > sw) { const t = document.createElement("canvas"); t.width = Math.round(cw / 2); t.height = Math.round(ch / 2); t.getContext("2d").drawImage(src, 0, 0, t.width, t.height); src = t; cw = t.width; ch = t.height; }
+    ax.drawImage(src, 0, 0, sw, sh);
+    const b = document.createElement("canvas"); b.width = w; b.height = h; const bx = b.getContext("2d"); bx.imageSmoothingQuality = "high"; bx.drawImage(a, 0, 0, w, h);
+    return b;
+  }
   function starFx(id, k, o = {}) {
     const P = Object.assign({ min: 0, count: 12, rot: 0, dbl: false }, o);
     const { width: w, height: h, data: d } = id;
@@ -187,7 +197,7 @@
     const hueRGB = (hh) => { const f = (n) => { const k = (n + hh / 30) % 12; return Math.round(255 * (0.5 - 0.5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 0.8 + 50); }; return [f(0), f(8), f(4)]; };
     const tintOf = (s) => P.tint === "foto" ? vivid(s.hc || s.c) : P.tint === "elegir" ? hueRGB(P.hue ?? 120) : null;
     stars.forEach((s, i) => {
-      const str = Math.min(1, s.v), len = diag * (0.1 + 0.4 * k) * (0.35 + 0.65 * str) * (i < 5 ? 1 : 0.55);
+      const bz = (P.blur || 0) / 100, s0 = Math.min(1, s.v), str = s0 * (1 - 0.35 * bz), len = diag * (0.1 + 0.4 * k) * (0.35 + 0.65 * s0) * (i < 5 ? 1 : 0.55);
       const mode = P.mode || (P.dbl ? "doble" : "simple"), off = diag * 0.012;
       const centers = mode === "par" ? [[s.x - off, s.y], [s.x + off, s.y]] : [[s.x, s.y]];
       for (const [px, py] of centers) for (let r = 0; r < (mode === "doble" ? 8 : 4); r++) {
@@ -196,9 +206,9 @@
         const tc = tintOf(s);
         if (tc) {   // estrella de un solo color: centro blanco que pasa al color elegido / de la foto
           const [R, G, B] = tc, rg = (al) => `rgba(${R},${G},${B},${al})`;
-          gr.addColorStop(0, `rgba(255,255,255,${0.85 * str})`); gr.addColorStop(0.1, rg(0.7 * str)); gr.addColorStop(0.35, rg(0.4 * str)); gr.addColorStop(0.6, rg(0.2 * str)); gr.addColorStop(1, rg(0));
+          gr.addColorStop(0, `rgba(255,255,255,${0.85 * str * (1 - 0.5 * bz)})`); gr.addColorStop(0.1, rg(0.7 * str)); gr.addColorStop(0.35, rg(0.4 * str)); gr.addColorStop(0.6, rg(0.2 * str)); gr.addColorStop(1, rg(0));
         } else {
-        gr.addColorStop(0, `rgba(255,248,230,${0.85 * str})`);
+        gr.addColorStop(0, `rgba(255,248,230,${0.85 * str * (1 - 0.5 * bz)})`);
         gr.addColorStop(0.1, warm(s.c, 0.6 * str));
         gr.addColorStop(0.24, `rgba(255,170,90,${0.4 * str})`);     // ámbar
         gr.addColorStop(0.34, `rgba(140,215,240,${0.32 * str})`);   // cian suave
@@ -212,7 +222,7 @@
     });
     // 3) suavizar: copia desenfocada (halo del rayo) + resplandor del punto
     const soft = mk(w, h), sg = soft.getContext("2d");
-    sg.filter = `blur(${lw * 5}px)`; sg.drawImage(lay, 0, 0);
+    sg.drawImage(softBlur(lay, lw * 5), 0, 0);
     g.filter = `blur(${lw * 0.6}px)`; g.globalAlpha = 1; g.drawImage(lay, 0, 0); g.filter = "none";
     g.globalAlpha = 1.3 > 1 ? 1 : 1; g.drawImage(soft, 0, 0); g.drawImage(soft, 0, 0); g.globalAlpha = 1;
     stars.slice(0, 14).forEach((s) => {
@@ -222,7 +232,9 @@
       g.fillStyle = gr; g.fillRect(s.x - r, s.y - r, r * 2, r * 2);
     });
     let src = lay;
-    if (P.blur > 0) { const bl = mk(w, h), bx = bl.getContext("2d"); bx.filter = `blur(${lw * P.blur * 0.12}px)`; bx.drawImage(lay, 0, 0); src = bl; }   // difuminado
+    if (P.blur > 0) {   // difuminado: todo (centro incluido) se suaviza para que la estrella se funda con la foto
+      const bz = P.blur / 100, bl = softBlur(lay, lw * (2 + 14 * bz)), mixc = mk(w, h), mx = mixc.getContext("2d");
+      mx.globalAlpha = 1 - 0.6 * bz; mx.drawImage(lay, 0, 0); mx.globalCompositeOperation = "lighter"; mx.globalAlpha = Math.min(1, 0.7 + 0.6 * bz); mx.drawImage(bl, 0, 0); if (bz > 0.5) mx.drawImage(bl, 0, 0); src = mixc; }
     const ov = src.getContext("2d", { willReadFrequently: true }).getImageData(0, 0, w, h).data, op = (P.op ?? 100) / 100;   // opacidad
     for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - op * ov[i + j] / 255);
   }
@@ -277,7 +289,6 @@
   function apply(id, st) {
     const { width: w, height: h, data: d } = id, n = w * h;
     const on = (k) => st[k] && st[k].on, amt = (k) => st[k].amount / 100;
-    if (on("stars")) starFx(id, amt("stars"), st.stars);
     if (on("halation")) {
       const m = new Float32Array(n);
       for (let p = 0; p < n; p++) { const l = (d[p * 4] * .3 + d[p * 4 + 1] * .6 + d[p * 4 + 2] * .1) / 255; m[p] = Math.max(0, l - 0.72) / 0.28; }
@@ -414,6 +425,7 @@
   stShow();
   window.MoreFx = {
     apply, applyTextures, fisheye: fisheyeFx,
+    stars(id, st) { if (st && st.stars && st.stars.on) starFx(id, st.stars.amount / 100, st.stars); },
     render(sel) {   // devuelve true si muestra su panel
       const st = app() ? app().state.fx2 : {};
       Object.keys(FX).forEach((k) => { const b = $("fx-" + k); if (!b) return;
