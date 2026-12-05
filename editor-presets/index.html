@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=39" />
+  <link rel="stylesheet" href="styles.css?v=40" />
 </head>
 <body>
   <!-- ===== Inicio: galería y creadores ===== -->
@@ -157,7 +157,7 @@
             <div class="val"><span id="sfName">Cantidad</span><b id="sfAmtOut">50</b></div>
             <input type="range" id="sfAmt" min="1" max="100" value="50" />
             <div id="stBody" hidden>
-              <div class="tabs center tex-sub" id="stTabs"><button type="button" class="tab" data-g="luces">💡 Luces</button><button type="button" class="tab" data-g="forma">✶ Forma</button><button type="button" class="tab" data-g="mezcla">◐ Mezcla</button></div>
+              <div class="tabs center tex-sub" id="stTabs"><button type="button" class="tab" data-g="luces">💡 Luces</button><button type="button" class="tab" data-g="forma">✶ Forma</button><button type="button" class="tab" data-g="mezcla">◐ Mezcla</button><button type="button" class="tab" data-g="color">🎨 Color</button></div>
               <div class="st-grp" data-g="luces" hidden>
                 <div class="val"><span>Rango de luces · puras ↔ todas</span><b id="stMinOut">75</b></div>
                 <input type="range" id="stMin" min="0" max="100" value="75" />
@@ -168,6 +168,13 @@
                 <div class="tabs center" id="stModes"><button type="button" class="tab" data-mode="simple">Simple</button><button type="button" class="tab" data-mode="doble">Doble ✳</button><button type="button" class="tab" data-mode="par">Par ✦✦</button></div>
                 <div class="val"><span>Rotación</span><b id="stRotOut">0</b></div>
                 <input type="range" id="stRot" min="-45" max="45" value="0" />
+              </div>
+              <div class="st-grp" data-g="color" hidden>
+                <div class="tabs center" id="stTints"><button type="button" class="tab" data-tint="arcoiris">Arcoíris</button><button type="button" class="tab" data-tint="foto">De la foto</button><button type="button" class="tab" data-tint="elegir">Elegir</button></div>
+                <div id="stHueBox" hidden>
+                  <div class="val"><span>Tono</span><b id="stHueOut">120</b></div>
+                  <input type="range" id="stHue" class="hue-bar" min="0" max="360" value="120" />
+                </div>
               </div>
               <div class="st-grp" data-g="mezcla" hidden>
                 <div class="val"><span>Opacidad</span><b id="stOpOut">100</b></div>
@@ -193,11 +200,11 @@
     </div>
   </section>
 
-  <script src="presets.js?v=39"></script>
-  <script src="raw.js?v=39"></script>
-  <script src="lightroom.js?v=39"></script>
-  <script src="app.js?v=39"></script>
-  <script src="admin.js?v=39"></script>
-  <script src="extras.js?v=39"></script>
+  <script src="presets.js?v=40"></script>
+  <script src="raw.js?v=40"></script>
+  <script src="lightroom.js?v=40"></script>
+  <script src="app.js?v=40"></script>
+  <script src="admin.js?v=40"></script>
+  <script src="extras.js?v=40"></script>
 </body>
 </html>

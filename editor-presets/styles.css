@@ -300,3 +300,6 @@ body.adjusting #curveCanvas { box-shadow:none; }
 .sheet .chip { width:60px; font-size:10px; gap:3px; white-space:nowrap; }
 .sheet .chip span { width:36px; height:36px; font-size:15px; }
 .fx-chips .chip, .sheet .chips .chip { overflow:hidden; text-overflow:ellipsis; }
+
+#stHue::-webkit-slider-runnable-track{background:linear-gradient(90deg,#f44,#ff4,#4f4,#4ff,#44f,#f4f,#f44)!important}
+#stHue::-moz-range-track{background:linear-gradient(90deg,#f44,#ff4,#4f4,#4ff,#44f,#f4f,#f44)}

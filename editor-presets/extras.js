@@ -71,7 +71,7 @@
 
   // =================== EFECTOS EXTRA ===================
   const FX = {
-    stars: { label: "Estrellas", amount: 60, extra: { min: 75, count: 12, rot: 0, mode: "simple", op: 100, blur: 0, protect: true } },
+    stars: { label: "Estrellas", amount: 60, extra: { min: 75, count: 12, rot: 0, mode: "simple", op: 100, blur: 0, protect: true, tint: "arcoiris", hue: 120 } },
     fisheye: { label: "Ojo de pez", amount: 40 },
     halation: { label: "Halación", amount: 60 },
     split: { label: "Dispersión RGB", amount: 40 },
@@ -162,7 +162,9 @@
         } }
       }
       const v = Math.min(1, 0.6 + Math.sqrt(area) / 8 + (0.5 - ring / n) * 0.5), rank = v + Math.sqrt(area) / 20 + (halo ? 0.3 : 0);
-      cand.push({ x: (cx + 0.5) / S, y: (cy + 0.5) / S, v, rank, halo, area, c: [a[bp * 4], a[bp * 4 + 1], a[bp * 4 + 2]] });
+      let hr = 0, hg = 0, hb = 0;   // color del halo alrededor de la luz (para pintar la estrella del color de la foto)
+      for (let t = 0; t < 12; t++) for (const rr of [r * 1.6, r * 2.6]) { const xx = Math.min(sw - 1, Math.max(0, Math.round(cx + Math.cos(t * 0.5236) * rr))), yy = Math.min(sh - 1, Math.max(0, Math.round(cy + Math.sin(t * 0.5236) * rr))), q = (yy * sw + xx) * 4; hr += a[q]; hg += a[q + 1]; hb += a[q + 2]; }
+      cand.push({ x: (cx + 0.5) / S, y: (cy + 0.5) / S, v, rank, halo, area, c: [a[bp * 4], a[bp * 4 + 1], a[bp * 4 + 2]], hc: [hr / 24, hg / 24, hb / 24] });
     }
     };
     const strict = []; detect(Math.max(rg0, 0.75), strict); detect(rg0, cand);
@@ -179,6 +181,10 @@
     g.fillStyle = "#000"; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "lighter";
     const diag = Math.hypot(w, h), ang = -0.05 + P.rot * Math.PI / 180, lw = Math.max(1, diag / 1400);
     const warm = (c, al) => `rgba(${Math.min(255, c[0] + 40)},${Math.min(255, c[1] + 10)},${Math.max(0, c[2] - 30)},${al})`;
+    // color de los rayos: arcoíris (original), de la foto (color del halo) o uno elegido con la barra de tono
+    const vivid = (c) => { const mx = Math.max(...c), mn = Math.min(...c); if (mx - mn < 8) return [255, 255, 255]; return c.map((v) => Math.round(255 * Math.pow((v - mn) / (mx - mn), 0.8) * 0.85 + 38)); };
+    const hueRGB = (hh) => { const f = (n) => { const k = (n + hh / 30) % 12; return Math.round(255 * (0.5 - 0.5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))) * 0.8 + 50); }; return [f(0), f(8), f(4)]; };
+    const tintOf = (s) => P.tint === "foto" ? vivid(s.hc || s.c) : P.tint === "elegir" ? hueRGB(P.hue ?? 120) : null;
     stars.forEach((s, i) => {
       const str = Math.min(1, s.v), len = diag * (0.1 + 0.4 * k) * (0.35 + 0.65 * str) * (i < 5 ? 1 : 0.55);
       const mode = P.mode || (P.dbl ? "doble" : "simple"), off = diag * 0.012;
@@ -186,6 +192,11 @@
       for (const [px, py] of centers) for (let r = 0; r < (mode === "doble" ? 8 : 4); r++) {
         const t = ang + r * Math.PI / 4 * (mode === "doble" ? 1 : 2), ex = px + Math.cos(t) * len, ey = py + Math.sin(t) * len;
         const gr = g.createLinearGradient(px, py, ex, ey);
+        const tc = tintOf(s);
+        if (tc) {   // estrella de un solo color: centro blanco que pasa al color elegido / de la foto
+          const [R, G, B] = tc, rg = (al) => `rgba(${R},${G},${B},${al})`;
+          gr.addColorStop(0, `rgba(255,255,255,${0.85 * str})`); gr.addColorStop(0.1, rg(0.7 * str)); gr.addColorStop(0.35, rg(0.4 * str)); gr.addColorStop(0.6, rg(0.2 * str)); gr.addColorStop(1, rg(0));
+        } else {
         gr.addColorStop(0, `rgba(255,248,230,${0.85 * str})`);
         gr.addColorStop(0.1, warm(s.c, 0.6 * str));
         gr.addColorStop(0.24, `rgba(255,170,90,${0.4 * str})`);     // ámbar
@@ -193,6 +204,7 @@
         gr.addColorStop(0.42, `rgba(200,140,230,${0.22 * str})`);   // violeta
         gr.addColorStop(0.58, `rgba(255,140,60,${0.2 * str})`);     // naranja
         gr.addColorStop(1, "rgba(255,120,40,0)");
+        }
         g.strokeStyle = gr; g.lineCap = "round";
         g.lineWidth = lw * (1.2 + 2.2 * str); g.beginPath(); g.moveTo(px, py); g.lineTo(ex, ey); g.stroke();
       }
@@ -204,7 +216,8 @@
     g.globalAlpha = 1.3 > 1 ? 1 : 1; g.drawImage(soft, 0, 0); g.drawImage(soft, 0, 0); g.globalAlpha = 1;
     stars.slice(0, 14).forEach((s) => {
       const r = diag * (0.03 + 0.06 * k), gr = g.createRadialGradient(s.x, s.y, 0, s.x, s.y, r);
-      gr.addColorStop(0, warm(s.c, 0.55)); gr.addColorStop(0.3, warm(s.c, 0.18)); gr.addColorStop(1, "rgba(0,0,0,0)");
+      const tc = tintOf(s), wc = tc ? (al) => `rgba(${tc[0]},${tc[1]},${tc[2]},${al})` : (al) => warm(s.c, al);
+      gr.addColorStop(0, wc(0.55)); gr.addColorStop(0.3, wc(0.18)); gr.addColorStop(1, "rgba(0,0,0,0)");
       g.fillStyle = gr; g.fillRect(s.x - r, s.y - r, r * 2, r * 2);
     });
     let src = lay;
@@ -383,8 +396,9 @@
     const k = $("sfBody").dataset.k, st = app().state; if (!k) return;
     app().remember(); st.fx2[k].amount = +e.target.value; $("sfAmtOut").textContent = e.target.value; refresh();
   });
-  [["stMin", "min"], ["stCount", "count"], ["stRot", "rot"], ["stOp", "op"], ["stBlur", "blur"]].forEach(([id, key]) => $(id).addEventListener("input", (e) => {
+  [["stMin", "min"], ["stCount", "count"], ["stRot", "rot"], ["stOp", "op"], ["stBlur", "blur"], ["stHue", "hue"]].forEach(([id, key]) => $(id).addEventListener("input", (e) => {
     const o = app().state.fx2.stars; if (!o) return; app().remember(); o[key] = +e.target.value; $(id + "Out").textContent = e.target.value; refresh(); }));
+  $("stTints").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.tint = t.dataset.tint; MoreFx.render("stars"); refresh(); }));
   $("stModes").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.mode = t.dataset.mode; MoreFx.render("stars"); refresh(); }));
   // sub-menús desplegables de Estrellas: tocar abre; tocar el abierto lo cierra
   let stOpen = null;
@@ -404,7 +418,8 @@
         $("sfAmt").value = st[sel].amount; $("sfAmtOut").textContent = st[sel].amount; window.fillSlider($("sfAmt")); }
       $("stBody").hidden = !(show && sel === "stars");
       if (show && sel === "stars") { const o = st.stars;
-        [["stMin", "min", 75], ["stCount", "count", 12], ["stRot", "rot", 0], ["stOp", "op", 100], ["stBlur", "blur", 0]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
+        [["stMin", "min", 75], ["stCount", "count", 12], ["stRot", "rot", 0], ["stOp", "op", 100], ["stBlur", "blur", 0], ["stHue", "hue", 120]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
+        $("stTints").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.tint === (o.tint || "arcoiris"))); $("stHueBox").hidden = o.tint !== "elegir";
         const m = o.mode || (o.dbl ? "doble" : "simple"); $("stModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === m)); }
       return show;
     },
