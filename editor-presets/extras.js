@@ -71,7 +71,7 @@
 
   // =================== EFECTOS EXTRA ===================
   const FX = {
-    stars: { label: "Estrellas", amount: 60, extra: { min: 0, count: 12, rot: 0, mode: "simple", op: 100, blur: 0 } },
+    stars: { label: "Estrellas", amount: 60, extra: { min: 75, count: 12, rot: 0, mode: "simple", op: 100, blur: 0 } },
     fisheye: { label: "Ojo de pez", amount: 40 },
     halation: { label: "Halación", amount: 60 },
     split: { label: "Dispersión RGB", amount: 40 },
@@ -105,15 +105,17 @@
     for (let p = 0; p < L.length; p++) { L[p] = (a[p * 4] * 0.3 + a[p * 4 + 1] * 0.59 + a[p * 4 + 2] * 0.11) / 255; M[p] = Math.max(a[p * 4], a[p * 4 + 1], a[p * 4 + 2]) / 255; }
     // Solo fuentes de luz reales: zonas QUEMADAS (casi 255), pequeñas y compactas, rodeadas de oscuridad.
     // Paredes, camisetas o cielos blancos son manchas grandes o sin contraste alrededor → se descartan.
-    const thr = 0.975, seen = new Uint8Array(sw * sh), cand = [], maxArea = sw * sh * 0.0025, stack = [];
+    // Rango (0–100): alto = solo blanco casi puro con fondo oscuro; bajo = acepta luces menos puras y fondos más claros
+    const rg = Math.min(1, Math.max(0, (P.min ?? 75) / 100)), thr = 0.82 + 0.17 * rg, lmin = thr - 0.08, ringMax = 0.75 - 0.5 * rg;
+    const seen = new Uint8Array(sw * sh), cand = [], maxArea = sw * sh * (0.008 - 0.006 * rg), stack = [];
     for (let s0 = 0; s0 < L.length; s0++) {
-      if (seen[s0] || M[s0] < thr || L[s0] < 0.9) continue;
+      if (seen[s0] || M[s0] < thr || L[s0] < lmin) continue;
       let area = 0, cx = 0, cy = 0, x0 = 1e9, x1 = -1, y0 = 1e9, y1 = -1, best = 0, bp = s0;
       stack.push(s0); seen[s0] = 1;
       while (stack.length) {
         const p = stack.pop(), x = p % sw, y = (p / sw) | 0; area++; cx += x; cy += y;
         if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (L[p] > best) { best = L[p]; bp = p; }
-        for (const q of [p - 1, p + 1, p - sw, p + sw]) { if (q < 0 || q >= L.length || seen[q] || Math.abs((q % sw) - x) > 1) continue; if (M[q] >= thr && L[q] >= 0.9) { seen[q] = 1; stack.push(q); } }
+        for (const q of [p - 1, p + 1, p - sw, p + sw]) { if (q < 0 || q >= L.length || seen[q] || Math.abs((q % sw) - x) > 1) continue; if (M[q] >= thr && L[q] >= lmin) { seen[q] = 1; stack.push(q); } }
       }
       if (area > maxArea) continue;                                   // mancha blanca grande: no es un bombillo
       const bw = x1 - x0 + 1, bh = y1 - y0 + 1;
@@ -123,14 +125,13 @@
       for (const rr of [r * 2, r * 3.2]) for (let t = 0; t < 12; t++) {
         const xx = Math.round(cx + Math.cos(t * 0.5236) * rr), yy = Math.round(cy + Math.sin(t * 0.5236) * rr);
         if (xx < 0 || yy < 0 || xx >= sw || yy >= sh) continue; ring += L[yy * sw + xx]; n++; }
-      if (!n || ring / n > 0.38) continue;              // alrededor tiene que estar oscuro (luz de show / reflector)
+      if (!n || ring / n > ringMax) continue;              // alrededor tiene que estar oscuro (luz de show / reflector)
       const v = Math.min(1, 0.6 + Math.sqrt(area) / 8 + (0.5 - ring / n) * 0.5);
       cand.push({ x: (cx + 0.5) / S, y: (cy + 0.5) / S, v, c: [a[bp * 4], a[bp * 4 + 1], a[bp * 4 + 2]] });
     }
     cand.sort((p, q) => q.v - p.v);
     // iluminación mínima: quita las estrellas de las luces menos fuertes
-    const cut = 0.6 + 0.42 * P.min / 100;
-    const stars = cand.filter((c) => c.v >= cut).slice(0, Math.max(1, Math.round(P.count)));
+    const stars = cand.slice(0, Math.max(1, Math.round(P.count)));
     if (!stars.length) return;
     // 2) dibujar los rayos
     const lay = mk(w, h), g = lay.getContext("2d", { willReadFrequently: true });
@@ -356,7 +357,7 @@
         $("sfAmt").value = st[sel].amount; $("sfAmtOut").textContent = st[sel].amount; window.fillSlider($("sfAmt")); }
       $("stBody").hidden = !(show && sel === "stars");
       if (show && sel === "stars") { const o = st.stars;
-        [["stMin", "min", 0], ["stCount", "count", 12], ["stRot", "rot", 0], ["stOp", "op", 100], ["stBlur", "blur", 0]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
+        [["stMin", "min", 75], ["stCount", "count", 12], ["stRot", "rot", 0], ["stOp", "op", 100], ["stBlur", "blur", 0]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
         const m = o.mode || (o.dbl ? "doble" : "simple"); $("stModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === m)); }
       return show;
     },
