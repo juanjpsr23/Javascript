@@ -306,3 +306,37 @@ body.adjusting #curveCanvas { box-shadow:none; }
 
 body.erasing .frame{cursor:crosshair;outline:2px dashed var(--accent);outline-offset:-2px}
 body.erasing .frame::after{content:"Toca una estrella para quitarla";position:absolute;top:8px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.6);color:#fff;font-size:12px;padding:4px 10px;border-radius:12px;pointer-events:none;line-height:1.3}
+
+/* ---- Ajustes en lista (barras apiladas) + categorías abajo ---- */
+.adj-list { padding:2px 0 0; }
+.adj-row { padding:4px 18px 2px; }
+.adj-head { display:flex; justify-content:space-between; align-items:baseline; font-size:13px; color:rgba(255,255,255,.85); }
+.adj-head b { font-size:13px; font-weight:500; color:#fff; font-variant-numeric:tabular-nums; }
+.adj-row input[type=range] { width:100%; height:24px; }
+.pane[data-pane="ajustes"] { display:flex; flex-direction:column; max-height:34dvh; overflow:hidden; padding:0; }
+.pane[data-pane="ajustes"][hidden] { display:none; }
+.pane[data-pane="ajustes"] .adj-list { flex:1 1 auto; overflow-y:auto; scrollbar-width:none; overscroll-behavior:contain; }
+.pane[data-pane="ajustes"] .adj-list::-webkit-scrollbar { display:none; }
+.pane[data-pane="ajustes"] #adjReset { flex:none; margin:0 auto; padding:2px 0 4px; font-size:11.5px; }
+.adj-cats { flex:none; justify-content:safe center; gap:8px; padding:6px 8px 4px; border-top:1px solid rgba(255,255,255,.08); }
+.adj-cats .chip { width:64px; }
+.adj-cats .chip span { background:transparent !important; width:28px; height:28px; font-size:18px; }
+.adj-cats .chip.active { color:#fff; }
+.adj-cats .chip.active span { background:rgba(255,255,255,.14) !important; color:#fff; border-radius:8px; }
+
+/* ---- Curva encima de la foto ---- */
+#curveBox { position:fixed; left:0; right:0; top:calc(env(safe-area-inset-top) + 64px); bottom:var(--tools); z-index:30; display:flex; flex-direction:column; justify-content:flex-end; pointer-events:none; }
+#curveBox[hidden] { display:none; }
+#curveBox #curveCanvas { pointer-events:auto; width:min(88vw, 52dvh); height:min(88vw, 52dvh); margin:0 auto 10px; background:transparent; box-shadow:inset 0 0 0 1px rgba(255,255,255,.35); border-radius:4px; }
+.curve-bar { pointer-events:auto; background:rgba(14,14,16,.92); padding:10px 16px 12px; }
+.curve-top { display:flex; align-items:center; gap:10px; }
+.curve-top b { flex:1; font-size:15px; font-weight:500; }
+.curve-done { border:1px solid rgba(255,255,255,.5); background:none; color:#fff; border-radius:18px; padding:5px 14px; font-size:13px; }
+#curveCh { justify-content:flex-start; gap:26px; padding:12px 4px 0; }
+#curveCh .tab { width:26px; height:26px; border-radius:50%; border:2px solid #ddd; padding:0; }
+#curveCh .tab[data-ch=r] { border-color:#e33; } #curveCh .tab[data-ch=g] { border-color:#2b2; } #curveCh .tab[data-ch=b] { border-color:#47f; }
+#curveCh .tab.active { box-shadow:0 0 0 3px rgba(255,255,255,.35); background:radial-gradient(circle, #fff 0 4px, transparent 5px); }
+#curveCh .tab.active::after { display:none; }
+body.curving .sheet { display:none; }
+.pane[data-pane="ajustes"] { background:rgba(22,22,24,.82); border-radius:14px 14px 0 0; }
+.pane[data-pane="ajustes"] *, .curve-bar * { text-shadow:none; }

@@ -221,6 +221,7 @@
   let tool = "presets";
   function openTool(name) {
     if (tool === "recortar" && name !== "recortar") closeCrop();
+    if (document.body.classList.contains("curving")) { document.body.classList.remove("curving"); $("curveBox").hidden = true; }
     tool = name;
     document.querySelectorAll(".tool").forEach((b) => b.classList.toggle("active", b.dataset.tool === name));
     document.querySelectorAll(".pane").forEach((p) => (p.hidden = p.dataset.pane !== name));
@@ -414,41 +415,38 @@
   const ruler = $("adjRuler");
   const adjDef = () => ADJ.flatMap((g) => g[1]).find((d) => d[0] === adjKey);
   const fmt = (x, step) => (x > 0 ? "+" : "") + (step < 1 ? x.toFixed(2) : Math.round(x));
-  function renderAdj() {
-    const tabs = $("adjTabs"); tabs.innerHTML = "";
-    ADJ.forEach(([title], gi) => {
-      const t = document.createElement("button"); t.type = "button"; t.className = "tab" + (gi === adjGroup ? " active" : ""); t.textContent = title;
-      t.onclick = () => { adjGroup = gi; adjKey = ADJ[gi][1][0][0]; renderAdj(); };
-      tabs.appendChild(t);
-    });
-    const chips = $("adjChips"); chips.innerHTML = "";
-    ADJ[adjGroup][1].forEach(([key, label, icon]) => {
-      const c = document.createElement("button"); c.type = "button";
-      c.className = "chip" + (key === adjKey ? " active" : "") + (state.adj[key] ? " changed" : "");
-      c.innerHTML = `<span>${icon}</span>${label}`;
-      c.onclick = () => { adjKey = key; renderAdj(); };
-      c.ondblclick = () => { remember(); state.adj[key] = 0; renderAdj(); updatePreview(); };
-      chips.appendChild(c);
-    });
-    const isCurve = ADJ[adjGroup][0] === "Curva";
-    $("curveBox").hidden = !isCurve; ruler.hidden = isCurve; chips.hidden = isCurve;
-    document.querySelector('[data-pane="ajustes"] .val').hidden = isCurve;
-    if (isCurve) { window.Curves && Curves.draw(); return; }
-    const [, label, , min, max, step] = adjDef();
-    Object.assign(ruler, { min, max, step }); ruler.value = state.adj[adjKey] || 0; fill(ruler);
-    $("adjName").textContent = label;
-    $("adjVal").textContent = state.adj[adjKey] ? fmt(+ruler.value, step) : "0";
-  }
+  // Ajustes al estilo de lista: categorías abajo (Luz, Color, Efectos, Curva) y todas sus barras apiladas encima
+  const GICON = { Luz: "☀", Color: "🌡︎", Efectos: "▦", Curva: "∿" };
   let adjT;
-  ruler.oninput = () => {
-    remember();
-    const step = adjDef()[5];
-    state.adj[adjKey] = +ruler.value;
-    $("adjVal").textContent = +ruler.value ? fmt(+ruler.value, step) : "0";
-    const chip = $("adjChips").querySelector(".chip.active"); if (chip) chip.classList.toggle("changed", !!+ruler.value);
-    clearTimeout(adjT); adjT = setTimeout(updatePreview, 120);
-  };
-  ruler.ondblclick = () => { remember(); state.adj[adjKey] = 0; renderAdj(); updatePreview(); };
+  function setCurveMode(on) {
+    document.body.classList.toggle("curving", on); $("curveBox").hidden = !on;
+    if (on) { window.Curves && requestAnimationFrame(() => Curves.draw()); }
+  }
+  function renderAdj() {
+    const cats = $("adjChips"); cats.innerHTML = "";
+    ADJ.forEach(([title, items], gi) => {
+      const c = document.createElement("button"); c.type = "button";
+      const changed = title === "Curva" ? !!state.curve : items.some(([k]) => state.adj[k]);
+      c.className = "chip" + (gi === adjGroup ? " active" : "") + (changed ? " changed" : "");
+      c.innerHTML = `<span>${GICON[title] || "•"}</span>${title}`;
+      c.onclick = () => { if (title === "Curva") { setCurveMode(true); return; } adjGroup = gi; renderAdj(); };
+      cats.appendChild(c);
+    });
+    const list = $("adjList"); list.innerHTML = "";
+    ADJ[adjGroup][1].forEach(([key, label, , min, max, step]) => {
+      const row = document.createElement("div"); row.className = "adj-row";
+      const v = state.adj[key] || 0;
+      row.innerHTML = `<div class="adj-head"><span>${label}</span><b>${v ? fmt(v, step) : "0"}</b></div><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${label}">`;
+      const r = row.querySelector("input"), out = row.querySelector("b");
+      r.oninput = () => { remember(); state.adj[key] = +r.value; out.textContent = +r.value ? fmt(+r.value, step) : "0"; fill(r);
+        clearTimeout(adjT); adjT = setTimeout(updatePreview, 120); };
+      r.ondblclick = () => { remember(); state.adj[key] = 0; renderAdj(); updatePreview(); };
+      row.querySelector(".adj-head").ondblclick = r.ondblclick;
+      list.appendChild(row); fill(r);
+    });
+  }
+  document.body.appendChild($("curveBox"));   // la curva se dibuja encima de la foto, fuera del panel
+  $("curveDone").onclick = () => { setCurveMode(false); renderAdj(); };
   $("adjReset").onclick = () => { remember(); state.adj = {}; renderAdj(); updatePreview(); };
   renderAdj();
 
