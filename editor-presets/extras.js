@@ -122,7 +122,7 @@
       for (const rr of [r * 2, r * 3.2]) for (let t = 0; t < 12; t++) {
         const xx = Math.round(cx + Math.cos(t * 0.5236) * rr), yy = Math.round(cy + Math.sin(t * 0.5236) * rr);
         if (xx < 0 || yy < 0 || xx >= sw || yy >= sh) continue; ring += L[yy * sw + xx]; n++; }
-      if (!n || ring / n > 0.45) continue;              // alrededor tiene que estar oscuro (luz de show / reflector)
+      if (!n || ring / n > 0.38) continue;              // alrededor tiene que estar oscuro (luz de show / reflector)
       const v = Math.min(1, 0.6 + Math.sqrt(area) / 8 + (0.5 - ring / n) * 0.5);
       cand.push({ x: (cx + 0.5) / S, y: (cy + 0.5) / S, v, c: [a[bp * 4], a[bp * 4 + 1], a[bp * 4 + 2]] });
     }
