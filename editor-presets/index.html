@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=46" />
+  <link rel="stylesheet" href="styles.css?v=47" />
 </head>
 <body>
   <!-- ===== Inicio: galería y creadores ===== -->
@@ -38,8 +38,8 @@
     </div>
 
     <div class="home-view" data-view="camara" hidden>
-      <div class="cam">
-        <div class="cam-view"><video id="camVideo" playsinline muted autoplay></video><canvas id="camShot" hidden></canvas>
+      <div class="cam" id="camShoot">
+        <div class="cam-view"><video id="camVideo" playsinline muted autoplay></video><canvas id="camLive"></canvas>
           <span class="cam-badge" id="camBadge">📸 Desechable 35mm</span><p class="cam-msg" id="camMsg">Toca “Abrir cámara” para empezar</p></div>
         <div class="cam-list" id="camList"></div>
         <div class="cam-ctrl">
@@ -48,7 +48,17 @@
           <button type="button" class="btn" id="camStart">Abrir cámara</button>
           <label class="cam-side cam-alt" title="Usar la app de cámara del teléfono">📷<input type="file" id="camInput" accept="image/*" capture="environment" hidden></label>
         </div>
-        <p class="cam-note">Cada cámara simula el color y la textura de una cámara antigua. La foto se “revela” al tomarla y se abre en el editor.</p>
+      </div>
+      <div class="cam" id="camResult" hidden>
+        <div class="cam-view cam-res"><canvas id="camOut"></canvas><span class="cam-badge" id="camBadge2"></span></div>
+        <div class="val"><span>Exposición</span><b id="camExpOut">0</b></div>
+        <input type="range" id="camExp" min="-100" max="100" value="0" />
+        <div class="val"><span>Balance de blancos · frío ↔ cálido</span><b id="camWbOut">0</b></div>
+        <input type="range" id="camWb" class="temp-bar" min="-100" max="100" value="0" />
+        <div class="cam-ctrl">
+          <button type="button" class="btn ghost" id="camAgain">Otra foto</button>
+          <button type="button" class="btn" id="camSave">Descargar</button>
+        </div>
       </div>
     </div>
     <div class="home-view" data-view="creadores" hidden>
@@ -218,12 +228,12 @@
     </div>
   </section>
 
-  <script src="presets.js?v=46"></script>
-  <script src="raw.js?v=46"></script>
-  <script src="lightroom.js?v=46"></script>
-  <script src="app.js?v=46"></script>
-  <script src="admin.js?v=46"></script>
-  <script src="cameras.js?v=46"></script>
-  <script src="extras.js?v=46"></script>
+  <script src="presets.js?v=47"></script>
+  <script src="raw.js?v=47"></script>
+  <script src="lightroom.js?v=47"></script>
+  <script src="app.js?v=47"></script>
+  <script src="admin.js?v=47"></script>
+  <script src="cameras.js?v=47"></script>
+  <script src="extras.js?v=47"></script>
 </body>
 </html>

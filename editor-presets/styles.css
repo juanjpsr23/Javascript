@@ -367,3 +367,20 @@ body.cam-flash .cam-view::after { content:""; position:absolute; inset:0; backgr
 .cam-list::-webkit-scrollbar{display:none}
 .cam-list .chip{flex:0 0 74px;width:74px;font-size:10.5px;white-space:normal;text-align:center;line-height:1.2}
 .cam-list .chip span{font-size:20px}
+
+#camVideo { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+#camLive, #camOut { width:100%; height:100%; object-fit:cover; display:block; }
+.cam-res { aspect-ratio:auto; max-height:56dvh; display:flex; justify-content:center; background:#000; }
+.cam-res #camOut { object-fit:contain; height:auto; max-height:56dvh; }
+#camResult .val { display:flex; justify-content:space-between; text-align:left; padding:0 4px; font-size:12px; }
+#camResult .val b { display:inline; font-size:13px; }
+#camResult input[type=range] { width:100%; }
+#camWb::-webkit-slider-runnable-track { background:linear-gradient(90deg,#3a8dff,#ddd 50%,#ffa23a) !important; }
+.btn.ghost { background:rgba(255,255,255,.1); color:#fff; }
+#camShoot .cam-view { position:relative; overflow:hidden; }
+#camLive { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; }
+#camSave { background:var(--accent); color:var(--on-accent); }
+.home-view[data-view="camara"] { min-width:0; max-width:100%; overflow:hidden; }
+.cam { min-width:0; max-width:520px; margin:0 auto; width:100%; box-sizing:border-box; }
+.cam-view { width:100%; max-height:58dvh; }
+.cam-list { min-width:0; max-width:100%; }

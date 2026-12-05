@@ -467,45 +467,75 @@
     document.querySelectorAll(".home-view").forEach((s) => (s.hidden = s.dataset.view !== v));
     $("creatorPage").hidden = true;
     $("dropzone").scrollTop = 0;
-    if (v !== "camara") camStop();
+    if (v !== "camara") camStop(); else if (!camStream && $("camResult").hidden) camSample();
   }
 
-  // =================== CÁMARA con Golden Hour ===================
-  let camStream = null, camFacing = "environment";
-  function camStop() { if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+  // =================== CÁMARA VINTAGE ===================
+  // vista previa en vivo con el look real de la cámara elegida; al disparar: solo exposición y balance de blancos
+  let camStream = null, camFacing = "environment", camKey = "desechable", camRaf = 0, camRaw = null;
+  const mkC = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  function camStop() { cancelAnimationFrame(camRaf); if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
     $("camShutter").hidden = $("camFlip").hidden = true; $("camStart").hidden = false; }
+  function liveLoop() {   // ~12 fps: cuadro pequeño revelado con la cámara elegida
+    let last = 0; const v = $("camVideo"), out = $("camLive"), small = mkC(1, 1);
+    const tick = (t) => { camRaf = requestAnimationFrame(tick); if (t - last < 80 || !v.videoWidth) return; last = t;
+      const W = 360, H = Math.round(W * v.videoHeight / v.videoWidth); if (small.width !== W) { small.width = W; small.height = H; }
+      const g = small.getContext("2d", { willReadFrequently: true }); g.save(); if (camFacing === "user") { g.translate(W, 0); g.scale(-1, 1); } g.drawImage(v, 0, 0, W, H); g.restore();
+      const dev = VintageCams.develop(small, camKey, { live: true }); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); };
+    camRaf = requestAnimationFrame(tick);
+  }
   async function camStart() {
     camStop(); $("camMsg").textContent = "Abriendo cámara…";
     try {
       camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
       $("camVideo").srcObject = camStream; await $("camVideo").play();
-      $("camMsg").textContent = ""; $("camStart").hidden = true; $("camShutter").hidden = $("camFlip").hidden = false;
-    } catch (e) {
-      $("camMsg").textContent = "No se pudo abrir la cámara aquí. Usa el botón 📷 para tomar la foto con la cámara del teléfono.";
-    }
+      $("camMsg").textContent = ""; $("camStart").hidden = true; $("camShutter").hidden = $("camFlip").hidden = false; liveLoop();
+    } catch (e) { $("camMsg").textContent = "No se pudo abrir la cámara aquí. Usa el botón 📷 para tomar la foto con la cámara del teléfono."; }
   }
-  // elegir cámara vintage
-  let camKey = "desechable";
-  const camPick = (k) => { camKey = k; const C = VintageCams.CAMS[k]; $("camVideo").style.filter = C.css; $("camBadge").textContent = `${C.icon} ${C.name}`;
-    document.querySelectorAll("#camList .chip").forEach((b) => b.classList.toggle("active", b.dataset.k === k)); };
+  const camPick = (k) => { camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name}`;
+    document.querySelectorAll("#camList .chip").forEach((b) => b.classList.toggle("active", b.dataset.k === k)); if (!camStream) camSample(); };
+  // sin cámara abierta: muestra cómo se ve la cámara elegida sobre una foto de ejemplo
+  const sample = new Image(); sample.src = "cam-sample.jpg";
+  function camSample() { if (!sample.complete || !sample.naturalWidth) { sample.onload = camSample; return; }
+    const W = 480, H = Math.round(W * 4 / 3), c = mkC(W, H), g = c.getContext("2d"), s = Math.max(W / sample.naturalWidth, H / sample.naturalHeight);
+    g.drawImage(sample, (W - sample.naturalWidth * s) / 2, (H - sample.naturalHeight * s) / 2, sample.naturalWidth * s, sample.naturalHeight * s);
+    const dev = VintageCams.develop(c, camKey), out = $("camLive"); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); }
   Object.entries(VintageCams.CAMS).forEach(([k, C]) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.k = k;
     b.innerHTML = `<span>${C.icon}</span>${C.name}`; b.onclick = () => camPick(k); $("camList").appendChild(b); });
   camPick(camKey);
-  // revelar con la cámara elegida y abrir en el editor
-  function openDeveloped(canvas) {
-    const out = VintageCams.develop(canvas, camKey);
-    out.toBlob((b) => window.EditorApp.loadFile(new File([b], `${camKey}-${Date.now()}.jpg`, { type: "image/jpeg" })), "image/jpeg", 0.95);
+  // ---- resultado: solo exposición y balance de blancos ----
+  function adjusted(src, maxSide) {
+    const f = Math.min(1, maxSide / Math.max(src.width, src.height)), c = mkC(Math.round(src.width * f), Math.round(src.height * f)), g = c.getContext("2d", { willReadFrequently: true });
+    g.drawImage(src, 0, 0, c.width, c.height);
+    const e = Math.pow(2, +$("camExp").value / 70), t = +$("camWb").value / 100, kr = e * (1 + 0.18 * t), kg = e * (1 + 0.03 * t), kb = e * (1 - 0.2 * t);
+    if (e !== 1 || t) { const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
+      for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * kr); d[i + 1] = Math.min(255, d[i + 1] * kg); d[i + 2] = Math.min(255, d[i + 2] * kb); }
+      g.putImageData(id, 0, 0); }
+    return VintageCams.develop(c, camKey);
   }
+  let resT;
+  function showResult() { const dev = adjusted(camRaw, 1200), out = $("camOut"); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); }
+  function toResult(raw) {
+    camRaw = raw; camStop(); $("camExp").value = 0; $("camWb").value = 0; $("camExpOut").textContent = $("camWbOut").textContent = "0";
+    window.fillSlider && (window.fillSlider($("camExp")), window.fillSlider($("camWb")));
+    const C = VintageCams.CAMS[camKey]; $("camBadge2").textContent = `${C.icon} ${C.name}`;
+    $("camShoot").hidden = true; $("camResult").hidden = false; showResult();
+  }
+  ["camExp", "camWb"].forEach((id) => $(id).addEventListener("input", (e) => { $(id + "Out").textContent = e.target.value; window.fillSlider && window.fillSlider(e.target);
+    clearTimeout(resT); resT = setTimeout(showResult, 60); }));
+  $("camAgain").onclick = () => { $("camResult").hidden = true; $("camShoot").hidden = false; camRaw = null; camStart(); };
+  $("camSave").onclick = () => { const dev = adjusted(camRaw, 4000);
+    dev.toBlob((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${camKey}-${Date.now()}.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, "image/jpeg", 0.95); };
   $("camStart").onclick = camStart;
   $("camFlip").onclick = () => { camFacing = camFacing === "environment" ? "user" : "environment"; camStart(); };
   $("camShutter").onclick = () => {
-    const v = $("camVideo"), c = $("camShot"); c.width = v.videoWidth; c.height = v.videoHeight;
-    const g = c.getContext("2d"); if (camFacing === "user") { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(v, 0, 0);
+    const v = $("camVideo"), c = mkC(v.videoWidth, v.videoHeight), g = c.getContext("2d");
+    if (camFacing === "user") { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(v, 0, 0);
     document.body.classList.add("cam-flash"); setTimeout(() => document.body.classList.remove("cam-flash"), 180);
-    camStop(); openDeveloped(c);
+    toResult(c);
   };
   $("camInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-    const im = new Image(); im.onload = () => { const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; c.getContext("2d").drawImage(im, 0, 0); openDeveloped(c); }; im.src = URL.createObjectURL(f); };
+    const im = new Image(); im.onload = () => { const c = mkC(im.naturalWidth, im.naturalHeight); c.getContext("2d").drawImage(im, 0, 0); toResult(c); }; im.src = URL.createObjectURL(f); };
 
   // =================== CREADORES (maqueta) ===================
   const CREATORS = [
