@@ -361,6 +361,7 @@
     u_trazos: { label: "Trazos", file: "textures/tex-trazos.jpg", mode: "screen", amount: 85 },
     u_rollo: { label: "Rollo", file: "textures/tex-rollo.jpg", mode: "overlay", center: 0.5, amount: 70 },
     u_cortinas: { label: "Cortinas", file: "textures/tex-cortinas.jpg", mode: "soft", center: 0.5, amount: 75 },
+    u_azul: { label: "Fuga azul", file: "textures/tex-azul-pelicula.jpg", mode: "screen", amount: 75 },
     u_humo: { label: "Humo", file: "textures/tex-humo.jpg", mode: "screen", amount: 80 },
   };
   const texCache = {};
@@ -399,7 +400,7 @@
   const TEX_GROUPS = [["luces", "Luces"], ["ruido", "Ruido y grano"], ["desgaste", "Desgaste y papel"]];
   const groupOf = (k) => ({ l_cristal: "luces", l_arcoiris: "luces", l_azul: "luces", l_pelicula: "luces",
     t_granoluz: "ruido",
-    u_trazos: "luces", u_humo: "luces", u_grano: "ruido", u_espiral: "ruido", u_scan: "ruido" }[k] || "desgaste");
+    u_trazos: "luces", u_azul: "luces", u_humo: "luces", u_grano: "ruido", u_espiral: "ruido", u_scan: "ruido" }[k] || "desgaste");
   const subTabs = document.createElement("div"); subTabs.className = "tabs center tex-sub";
   const groups = {};
   TEX_GROUPS.forEach(([g, t], n) => {
