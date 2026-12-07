@@ -128,37 +128,88 @@
   const toLin = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
   const toSRGB = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
   const sstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
-  function lightLC(imageData, ev, hh, ss, wv, bv) {
-    const { width: w, height: h, data } = imageData, N = w * h, gain = Math.pow(2, ev);
-    const LL = new Float32Array(N);
-    for (let p = 0, i = 0; p < N; p++, i += 4) LL[p] = Math.log2(Math.max(1e-5, (0.2126 * toLin[data[i]] + 0.7152 * toLin[data[i + 1]] + 0.0722 * toLin[data[i + 2]]) * gain) / 0.18);
-    const base = (hh || ss) ? bigBlur(LL, w, h, Math.max(w, h) / 60) : null;
-    const ssK = ss > 0 ? ss / (1 + 1.33 * ss) : ss;   // a valores altos las sombras se suavizan (+100 actúa al 0.43)
-    const lut = new Float32Array(4096); for (let i = 0; i < 4096; i++) lut[i] = toSRGB(i / 4095);
+  // OkLab (Björn Ottosson) desde/hacia sRGB lineal
+  function toOk(r, g, b) {
+    const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b), m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b), s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+    return [0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s, 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s, 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s];
+  }
+  function fromOk(L, A, B) {
+    const l = (L + 0.3963377774 * A + 0.2158037573 * B) ** 3, m = (L - 0.1055613458 * A - 0.0638541728 * B) ** 3, s = (L - 0.0894841775 * A - 1.291485548 * B) ** 3;
+    return [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+  }
+  // ===== Ajustes del usuario, estilo LightCraft (ver LIGHTCRAFT-PARAMETROS.md) =====
+  // Orden: balance de blancos → exposición → Luces/Sombras/Claridad/Textura (en EV) → contraste/blancos/negros
+  // → hombro hacia el blanco → Intensidad/Saturación en OkLCh → viñeta → sRGB → curvas → grano
+  function adjust(imageData, P) {
+    const { width: w, height: h, data } = imageData, N = w * h, long = Math.max(w, h);
+    const v = (k) => (P[k] || 0) / 100;
+    const ev = P.exposure || 0, gain = Math.pow(2, ev);
+    const hh = v("highlights"), ss0 = v("shadows"), wv = v("whites"), bv = v("blacks"), con = v("contrast");
+    const tx0 = v("texture"), cl = v("clarity"), vib = v("vibrance"), bw = v("bw");
+    const sat = bw ? Math.min(v("saturation"), -bw) : v("saturation");
+    const t = v("temp"), tn = v("tint"), vig = v("vignette"), grain = v("grain");
+    const ss = ss0 > 0 ? ss0 / (1 + 1.33 * ss0) : ss0;   // +100 actúa al 0.43, como LightCraft V13
+    const tx = tx0 < 0 ? tx0 * 2 / 3 : tx0;
+    // balance de blancos que conserva la luminancia
+    let wr = (1 + 0.3 * t), wg = (1 - 0.22 * tn), wb = Math.max(1 - 0.3 * t, 0);
+    const wl = 0.2126 * wr + 0.7152 * wg + 0.0722 * wb; wr /= wl; wg /= wl; wb /= wl;
+    const R = new Float32Array(N), G = new Float32Array(N), B = new Float32Array(N), LL = new Float32Array(N);
+    for (let p = 0, i = 0; p < N; p++, i += 4) {
+      const r = toLin[data[i]] * wr * gain, g = toLin[data[i + 1]] * wg * gain, b = toLin[data[i + 2]] * wb * gain;
+      R[p] = r; G[p] = g; B[p] = b; LL[p] = Math.log2(Math.max(1e-5, 0.2126 * r + 0.7152 * g + 0.0722 * b) / 0.18);
+    }
+    const base = (hh || ss || cl) ? bigBlur(LL, w, h, long / 60) : null;
+    const clar = cl ? bigBlur(LL, w, h, long / 25) : null;
+    const fine = tx ? boxBlur(LL, w, h, Math.max(1, long * 0.002)) : null;
+    const cK = 1 + (con >= 0 ? 0.55 : 0.45) * con;   // contraste: pendiente en EV alrededor del gris
+    const curves = [P.ToneCurve, P.ToneCurveRed, P.ToneCurveGreen, P.ToneCurveBlue].map((c) => (c ? curveTable(c) : null));
+    const enc = new Float32Array(4096); for (let i = 0; i < 4096; i++) enc[i] = toSRGB(i / 4095);
+    const E = (x) => enc[Math.min(4095, Math.max(0, x * 4095)) | 0];
+    let seed = 2463534242; const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
+    const gK = grain * 0.1, skinH = 0.95;
     for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
-      const i = p * 4, l1 = LL[p];
-      let d = 0;
-      if (base) { const b = base(x, y), ws = 1 - sstep(-4.8, 0.3, b); d += ssK * 1.7 * ws * Math.sqrt(ws) + hh * 1.7 * sstep(-1.0, 2.8, b); }
+      const l1 = LL[p]; let d = 0;
+      if (base) {
+        const bs = base(x, y);
+        if (hh || ss) { const ws = 1 - sstep(-4.8, 0.3, bs); d += ss * 1.7 * ws * Math.sqrt(ws) + hh * 1.7 * sstep(-1.0, 2.8, bs); }
+        if (clar) { const det = Math.max(-2.5, Math.min(2.5, l1 - clar(x, y))), q = bs / 3.2; d += cl * 0.85 * det * (0.35 + 0.65 * Math.exp(-q * q)); }
+      }
+      if (fine) { const det = l1 - fine[p], tame = 1 - 0.6 * sstep(0.4, 1.6, Math.abs(det)); d += tx * 1.1 * Math.max(-1, Math.min(1, det)) * tame; }
       if (wv) d += wv * 0.8 * sstep(0.5, 3.0, l1);
       if (bv) d += bv * 0.8 * (1 - sstep(-6, -1.5, l1));
-      const m = gain * Math.pow(2, d);
-      let r = toLin[data[i]] * m, g = toLin[data[i + 1]] * m, b = toLin[data[i + 2]] * m;
-      // entrada suave al blanco (hombro) para no quemar de golpe
+      let L2 = l1 + d;
+      if (cK !== 1) L2 = L2 * cK;
+      let m = Math.pow(2, L2 - l1), r = R[p] * m, g = G[p] * m, b = B[p] * m;
       const Y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-      if (Y > 0.75) { const Yn = 0.75 + 0.25 * (1 - Math.exp(-(Y - 0.75) / 0.25)), k = Yn / Y; r *= k; g *= k; b *= k; }
+      if (Y > 0.75) { const k = (0.75 + 0.25 * (1 - Math.exp(-(Y - 0.75) / 0.25))) / Y; r *= k; g *= k; b *= k; }
+      // Intensidad y Saturación en OkLCh
+      if (vib || sat) {
+        const o = toOk(Math.max(r, 0), Math.max(g, 0), Math.max(b, 0)); let C = Math.hypot(o[1], o[2]);
+        if (C > 1e-5) {
+          let k = Math.max(1 + sat, 0);
+          if (vib) { const low = 1 - Math.min(C / 0.22, 1), hue = Math.atan2(o[2], o[1]); let dh = hue - skinH;
+            const skin = vib > 0 ? 1 - 0.6 * Math.exp(-((dh / 0.35) ** 2)) : 1; k *= Math.max(1 + vib * low * low * skin * 1.2, 0); }
+          [r, g, b] = fromOk(o[0], o[1] * k, o[2] * k);
+        }
+      }
+      if (vig) {
+        const u = (x - w / 2) / (w / 2), q = (y - h / 2) / (h / 2), dist = Math.sqrt((u * u + q * q) / 2), tv = sstep(0.35, 1.05, dist);
+        if (vig < 0) { const k = 1 + vig * tv; r *= k; g *= k; b *= k; } else { const k = vig * tv * 0.85; r += (1 - r) * k; g += (1 - g) * k; b += (1 - b) * k; }
+      }
       const mx = Math.max(r, g, b); if (mx > 1) { const l = Math.min(1, 0.2126 * r + 0.7152 * g + 0.0722 * b), k = (1 - l) / (mx - l || 1); r = l + (r - l) * k; g = l + (g - l) * k; b = l + (b - l) * k; }
-      data[i] = lut[Math.min(4095, Math.max(0, r * 4095)) | 0] * 255 + 0.5;
-      data[i + 1] = lut[Math.min(4095, Math.max(0, g * 4095)) | 0] * 255 + 0.5;
-      data[i + 2] = lut[Math.min(4095, Math.max(0, b * 4095)) | 0] * 255 + 0.5;
+      let er = E(r), eg = E(g), eb = E(b);
+      if (curves[0]) { er = lookup(curves[0], er); eg = lookup(curves[0], eg); eb = lookup(curves[0], eb); }
+      if (curves[1]) er = lookup(curves[1], er); if (curves[2]) eg = lookup(curves[2], eg); if (curves[3]) eb = lookup(curves[3], eb);
+      if (gK) { const lum = 0.2126 * er + 0.7152 * eg + 0.0722 * eb, n = (rnd() + rnd() + rnd() - 1.5) * gK * (0.35 + 2.6 * lum * (1 - lum)); er += n; eg += n; eb += n; }
+      const i = p * 4; data[i] = clamp01(er) * 255 + 0.5; data[i + 1] = clamp01(eg) * 255 + 0.5; data[i + 2] = clamp01(eb) * 255 + 0.5;
     }
+    return imageData;
   }
 
   // ======================= PROCESADO =======================
   function process(imageData, lr, intensity = 1) {
     const g = (k, d = 0) => (lr[k] === undefined ? d : lr[k]);
     const { width: w, height: h, data } = imageData, N = w * h, long = Math.max(w, h);
-    { const ev = g("ExposureLC"), hh = g("HighlightsLC") / 100, ss = g("ShadowsLC") / 100, wv = g("WhitesLC") / 100, bv = g("BlacksLC") / 100;
-      if (ev || hh || ss || wv || bv) lightLC(imageData, ev, hh, ss, wv, bv); }
     const orig = intensity < 1 ? data.slice() : null;
 
     // --- Parámetros ---
@@ -404,6 +455,6 @@
     return imageData;
   }
 
-  const api = { parseXMP, process, curveTable, radialBlur: spiralEdgeBlur, glowLights };
+  const api = { parseXMP, process, adjust, curveTable, radialBlur: spiralEdgeBlur, glowLights };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.Lightroom = api;
 })(typeof window !== "undefined" ? window : globalThis);

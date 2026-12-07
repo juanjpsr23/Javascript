@@ -137,7 +137,7 @@
     // las estrellas van DEBAJO de todo: se pintan sobre la foto original y después entran preset/LUT, ajustes, grano y texturas
     if (withFx && window.MoreFx && MoreFx.stars) MoreFx.stars(id, state.fx2);
     await applyPreset(id, preset, intensity);
-    if (withFx && window.Lightroom) { const lr = adjToLR(); if (lr) Lightroom.process(id, lr, 1); }
+    if (withFx && window.Lightroom) { const lr = adjToLR(); if (lr) Lightroom.adjust(id, lr); }
     if (withFx && state.glow.on && window.Lightroom) Lightroom.glowLights(id, { amount: state.glow.amount, mode: state.glow.mode || "normal", warmth: state.glow.tint ? (state.glow.warmth ?? -25) : -25 });
     const rb = state.radial;
     if (withFx && rb.on && window.Lightroom) {
@@ -413,17 +413,12 @@
       ["grain", "Grano", "⁘", 0, 100, 1], ["vignette", "Viñeta", "◎", -100, 100, 1]]],
     ["Curva", [["curve", "Curva", "∿", 0, 1, 1]]],
   ];
+  // ajustes del usuario → parámetros para Lightroom.adjust (fórmulas estilo LightCraft)
   function adjToLR() {
-    const a = state.adj, v = (k) => a[k] || 0;
+    const a = state.adj;
     const cv = state.curve && window.Curves ? Curves.toLR(state.curve) : null;
     if (!Object.values(a).some((x) => x) && !cv) return null;
-    return { ...(cv || {}),
-      ExposureLC: v("exposure"), Contrast2012: v("contrast"), HighlightsLC: v("highlights"),
-      ShadowsLC: v("shadows"), WhitesLC: v("whites"), BlacksLC: v("blacks"),
-      Temperature: v("temp") ? 5000 + v("temp") * 40 : undefined, Tint: v("tint"),
-      Vibrance: v("bw") ? 0 : v("vibrance"), Saturation: v("bw") ? Math.min(v("saturation"), -v("bw")) : v("saturation"), Texture: v("texture"),
-      Clarity2012: v("clarity"), GrainAmount: v("grain"), PostCropVignetteAmount: v("vignette"),
-    };
+    return { ...(cv || {}), ...a };
   }
   let adjGroup = 0, adjKey = "exposure";
   const ruler = $("adjRuler");
