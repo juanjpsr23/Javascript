@@ -451,7 +451,9 @@
     const o = app().state.fx2.stars; if (!o) return; app().remember(); o[key] = +e.target.value; $(id + "Out").textContent = e.target.value; refresh(); }));
   // tocar la foto para quitar estrellas
   const setErase = (on) => { window.photoTap = on ? (x, y) => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.ex = (o.ex || []).concat([[+x.toFixed(4), +y.toFixed(4)]]); MoreFx.render("stars"); refresh(); } : null;
-    $("stErase").classList.toggle("on", on); $("stErase").setAttribute("aria-pressed", on); document.body.classList.toggle("erasing", on); };
+    $("stErase").classList.toggle("on", on); $("stErase").setAttribute("aria-pressed", on); document.body.classList.toggle("erasing", on); $("eraseBar").hidden = !on; };
+  $("eraseDone").onclick = () => { setErase(false); MoreFx.render("stars"); };
+  $("eraseUndo").onclick = () => { const o = app().state.fx2.stars; if (!o || !(o.ex || []).length) return; app().remember(); o.ex = o.ex.slice(0, -1); MoreFx.render("stars"); refresh(); };
   $("stErase").onclick = () => setErase(!window.photoTap);
   $("stExClear").onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.ex = []; MoreFx.render("stars"); refresh(); };
   $("stTints").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.tint = t.dataset.tint; MoreFx.render("stars"); refresh(); }));
@@ -482,7 +484,7 @@
       if (show && sel === "eco") { const o = st.eco;
         [["ecN", "n", 3], ["ecDist", "dist", 30], ["ecAng", "ang", 0], ["ecFade", "fade", 40], ["ecBlur", "blur", 20]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
         $("ecModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === (o.mode || "aclarar"))); }
-      if (!(show && sel === "stars") && window.photoTap) { window.photoTap = null; $("stErase").classList.remove("on"); document.body.classList.remove("erasing"); }
+      if (!(show && sel === "stars") && window.photoTap) { window.photoTap = null; $("stErase").classList.remove("on"); document.body.classList.remove("erasing"); $("eraseBar").hidden = true; }
       if (st.stars) { const n = (st.stars.ex || []).length; $("stExClear").hidden = !n; $("stExClear").innerHTML = `<span>↺</span>Restaurar (${n})`; }
       if (show && sel === "stars") { const o = st.stars;
         [["stMin", "min", 75], ["stCount", "count", 12], ["stRot", "rot", 0], ["stOp", "op", 100], ["stBlur", "blur", 0], ["stHue", "hue", 120]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
