@@ -122,10 +122,43 @@
     return [f(0) - 0.5, f(8) - 0.5, f(4) - 0.5];
   }
 
+  // ===== Luz estilo LightCraft/Lightroom: en luz lineal y en EV sobre el gris 0.18 =====
+  // Exposición = 2^ev; Luces/Sombras con máscara sobre la luminancia desenfocada (conserva detalle);
+  // Blancos/Negros con máscara sobre el propio píxel. Fórmulas tomadas de LIGHTCRAFT-PARAMETROS.md.
+  const toLin = new Float32Array(256).map((_, i) => { const c = i / 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+  const toSRGB = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+  const sstep = (a, b, x) => { const t = clamp01((x - a) / (b - a)); return t * t * (3 - 2 * t); };
+  function lightLC(imageData, ev, hh, ss, wv, bv) {
+    const { width: w, height: h, data } = imageData, N = w * h, gain = Math.pow(2, ev);
+    const LL = new Float32Array(N);
+    for (let p = 0, i = 0; p < N; p++, i += 4) LL[p] = Math.log2(Math.max(1e-5, (0.2126 * toLin[data[i]] + 0.7152 * toLin[data[i + 1]] + 0.0722 * toLin[data[i + 2]]) * gain) / 0.18);
+    const base = (hh || ss) ? bigBlur(LL, w, h, Math.max(w, h) / 60) : null;
+    const ssK = ss > 0 ? ss / (1 + 1.33 * ss) : ss;   // a valores altos las sombras se suavizan (+100 actúa al 0.43)
+    const lut = new Float32Array(4096); for (let i = 0; i < 4096; i++) lut[i] = toSRGB(i / 4095);
+    for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
+      const i = p * 4, l1 = LL[p];
+      let d = 0;
+      if (base) { const b = base(x, y), ws = 1 - sstep(-4.8, 0.3, b); d += ssK * 1.7 * ws * Math.sqrt(ws) + hh * 1.7 * sstep(-1.0, 2.8, b); }
+      if (wv) d += wv * 0.8 * sstep(0.5, 3.0, l1);
+      if (bv) d += bv * 0.8 * (1 - sstep(-6, -1.5, l1));
+      const m = gain * Math.pow(2, d);
+      let r = toLin[data[i]] * m, g = toLin[data[i + 1]] * m, b = toLin[data[i + 2]] * m;
+      // entrada suave al blanco (hombro) para no quemar de golpe
+      const Y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+      if (Y > 0.75) { const Yn = 0.75 + 0.25 * (1 - Math.exp(-(Y - 0.75) / 0.25)), k = Yn / Y; r *= k; g *= k; b *= k; }
+      const mx = Math.max(r, g, b); if (mx > 1) { const l = Math.min(1, 0.2126 * r + 0.7152 * g + 0.0722 * b), k = (1 - l) / (mx - l || 1); r = l + (r - l) * k; g = l + (g - l) * k; b = l + (b - l) * k; }
+      data[i] = lut[Math.min(4095, Math.max(0, r * 4095)) | 0] * 255 + 0.5;
+      data[i + 1] = lut[Math.min(4095, Math.max(0, g * 4095)) | 0] * 255 + 0.5;
+      data[i + 2] = lut[Math.min(4095, Math.max(0, b * 4095)) | 0] * 255 + 0.5;
+    }
+  }
+
   // ======================= PROCESADO =======================
   function process(imageData, lr, intensity = 1) {
     const g = (k, d = 0) => (lr[k] === undefined ? d : lr[k]);
     const { width: w, height: h, data } = imageData, N = w * h, long = Math.max(w, h);
+    { const ev = g("ExposureLC"), hh = g("HighlightsLC") / 100, ss = g("ShadowsLC") / 100, wv = g("WhitesLC") / 100, bv = g("BlacksLC") / 100;
+      if (ev || hh || ss || wv || bv) lightLC(imageData, ev, hh, ss, wv, bv); }
     const orig = intensity < 1 ? data.slice() : null;
 
     // --- Parámetros ---

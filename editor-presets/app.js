@@ -404,7 +404,7 @@
 
   // ---- Ajustes básicos (encima del preset) ----
   const ADJ = [
-    ["Luz", [["exposure", "Exposición", "☀", -2, 2, 0.05], ["contrast", "Contraste", "◑", -100, 100, 1],
+    ["Luz", [["exposure", "Exposición", "☀", -5, 5, 0.05], ["contrast", "Contraste", "◑", -100, 100, 1],
       ["highlights", "Luces", "◔", -100, 100, 1], ["shadows", "Sombras", "◕", -100, 100, 1],
       ["whites", "Blancos", "○", -100, 100, 1], ["blacks", "Negros", "●", -100, 100, 1]]],
     ["Color", [["temp", "Temperatura", "🌡︎", -100, 100, 1], ["tint", "Matiz", "◐", -100, 100, 1],
@@ -418,8 +418,8 @@
     const cv = state.curve && window.Curves ? Curves.toLR(state.curve) : null;
     if (!Object.values(a).some((x) => x) && !cv) return null;
     return { ...(cv || {}),
-      Exposure2012: v("exposure"), Contrast2012: v("contrast"), HighlightsStrong: v("highlights"),
-      Shadows2012: v("shadows"), Whites2012: v("whites"), Blacks2012: v("blacks"),
+      ExposureLC: v("exposure"), Contrast2012: v("contrast"), HighlightsLC: v("highlights"),
+      ShadowsLC: v("shadows"), WhitesLC: v("whites"), BlacksLC: v("blacks"),
       Temperature: v("temp") ? 5000 + v("temp") * 40 : undefined, Tint: v("tint"),
       Vibrance: v("bw") ? 0 : v("vibrance"), Saturation: v("bw") ? Math.min(v("saturation"), -v("bw")) : v("saturation"), Texture: v("texture"),
       Clarity2012: v("clarity"), GrainAmount: v("grain"), PostCropVignetteAmount: v("vignette"),
