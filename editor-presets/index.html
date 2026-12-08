@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=66" />
+  <link rel="stylesheet" href="styles.css?v=67" />
 </head>
 <body>
   <!-- ===== Inicio: galería y creadores ===== -->
@@ -61,10 +61,33 @@
       <p class="demo-note">Creadores de ejemplo · la compra aún no está activa.</p>
     </div>
 
+    <div class="home-view" data-view="vivo" id="liveView" hidden>
+      <div class="live-head">
+        <h2 class="h-title"><span class="live-dot"></span>En vivo</h2>
+        <button type="button" class="live-help-btn" id="liveHelpBtn" aria-label="Cómo conectar la cámara">?</button>
+      </div>
+      <p class="dz-sub" id="liveCount"></p>
+      <div class="live-help" id="liveHelp" hidden>
+        <b>Conecta tu cámara</b>
+        <ol>
+          <li><b>Sin cables (recomendado):</b> empareja la cámara con <i>Creators' App</i> y activa <i>Transferencia automática al smartphone</i>. Cada foto que tomes llega sola a Fotos del iPhone.</li>
+          <li><b>Con cable:</b> conecta un lector USB‑C de tarjeta SD o la cámara con cable USB‑C. Las fotos aparecen en la app Archivos.</li>
+          <li>Toca <b>Traer nuevas</b> y elige las fotos (ARW, JPG o DNG). Solo se agregan las que no estaban.</li>
+        </ol>
+      </div>
+      <button type="button" class="live-pull" id="livePull">＋ Traer nuevas</button>
+      <input type="file" id="liveIn" accept="image/*,.arw,.dng,.cr2,.cr3,.nef,.raf,.orf,.rw2" multiple hidden>
+      <div class="live-tabs gal-tabs"><button type="button" class="active" data-f="all">Sesión</button><button type="button" data-f="mark">★ Marcadas</button></div>
+      <p class="live-empty" id="liveEmpty">Aún no hay fotos en la sesión. Dispara, luego toca <b>Traer nuevas</b>: la más reciente queda primero y se abre directo en tus presets.</p>
+      <div class="gal-grid live-grid" id="liveGrid"></div>
+      <div class="live-status" id="liveStatus"></div>
+    </div>
+
     <div class="creator-page" id="creatorPage" hidden></div>
   <nav class="home-tabs home-nav">
         <button type="button" class="active" data-h="inicio"><i>⌂</i>Inicio</button>
         <button type="button" data-h="galeria"><i>▦</i>Galería</button>
+        <button type="button" data-h="vivo"><i>●</i>En vivo</button>
         <button type="button" data-h="camara"><i>◉</i>Cámara</button>
         <button type="button" data-h="creadores"><i>☆</i>Creadores</button>
       </nav>
@@ -94,6 +117,7 @@
         <button class="ic" id="undoBtn" aria-label="Deshacer" disabled>↶</button>
         <button class="ic" id="holdBtn" aria-label="Mantén presionado para ver el original">◐</button>
       </div>
+      <button class="ic live-mark" id="liveMark" aria-label="Marcar foto">★</button>
       <button class="ic" id="lookBtn" aria-label="Copiar o guardar ajustes">⧉</button>
       <button class="dl" id="downloadBtn">Descargar</button>
       <div class="look-menu" id="lookMenu" hidden>
@@ -253,13 +277,14 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=66"></script>
-  <script src="presets.js?v=66"></script>
-  <script src="raw.js?v=66"></script>
-  <script src="lightroom.js?v=66"></script>
-  <script src="app.js?v=66"></script>
-  <script src="admin.js?v=66"></script>
-  <script src="cameras.js?v=66"></script>
-  <script src="extras.js?v=66"></script>
+  <script src="icons.js?v=67"></script>
+  <script src="presets.js?v=67"></script>
+  <script src="raw.js?v=67"></script>
+  <script src="lightroom.js?v=67"></script>
+  <script src="app.js?v=67"></script>
+  <script src="admin.js?v=67"></script>
+  <script src="cameras.js?v=67"></script>
+  <script src="extras.js?v=67"></script>
+  <script src="live.js?v=67"></script>
 </body>
 </html>

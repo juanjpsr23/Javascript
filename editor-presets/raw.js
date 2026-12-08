@@ -172,8 +172,9 @@
   }
 
   // ---------- API pública ----------
-  async function load(file, onStatus = () => {}) {
+  async function load(file, onStatus = () => {}, opt = {}) {
     const buffer = await file.arrayBuffer();
+    if (opt.previewOnly) return { canvas: await decodePreview(buffer), full: false };
     try {
       onStatus("Revelando RAW a resolución completa… (puede tardar unos segundos)");
       return { canvas: await decodeFull(buffer.slice(0)), full: true };
