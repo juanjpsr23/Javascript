@@ -173,7 +173,9 @@
   dz.ondragleave = () => dz.classList.remove("over");
   dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("over"); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); };
   fileInput.onchange = () => fileInput.files.length && openFromRoll([...fileInput.files], 0);
-  $("newBtn").onclick = () => { $("editor").hidden = true; dz.hidden = false; };
+  $("newBtn").onclick = () => { reportEdited(); $("editor").hidden = true; dz.hidden = false;
+    const c = $("editedCanvas"), t = document.createElement("canvas"), k = 160 / Math.max(c.width, c.height); t.width = c.width * k; t.height = c.height * k; t.getContext("2d").drawImage(c, 0, 0, t.width, t.height);
+    window.onLeaveEditor && window.onLeaveEditor(t.toDataURL("image/jpeg", 0.8), state.fileName); };
 
   async function loadFile(file) {
     state.fileName = file.name.replace(/\.[^.]+$/, "");
@@ -344,8 +346,17 @@
 
   // ---- Carrete: pasar a la foto anterior/siguiente deslizando, cada foto guarda su edición ----
   let roll = [], rollIdx = -1; const rollEdits = new Map();
+  // avisa al inicio si la foto actual tiene edición (para la pestaña Editadas)
+  function reportEdited() {
+    const f = roll[rollIdx]; if (!f) return;
+    const lk = JSON.parse(snapshot()); rollEdits.set(f, { look: lk });
+    const edited = lk.p || lk.c || lk.k || Object.values(lk.a || {}).some((v) => v) || Object.values(lk.x || {}).some((v) => v && v.on) || (lk.g && lk.g.on) || (lk.r && lk.r.on);
+    if (!edited || !window.onPhotoEdited) return;
+    const c = $("editedCanvas"), t = document.createElement("canvas"), k = 300 / Math.max(c.width, c.height); t.width = c.width * k; t.height = c.height * k; t.getContext("2d").drawImage(c, 0, 0, t.width, t.height);
+    window.onPhotoEdited(f, t.toDataURL("image/jpeg", 0.8));
+  }
   async function openFromRoll(list, i) {
-    if (rollIdx >= 0 && roll[rollIdx]) rollEdits.set(roll[rollIdx], { look: JSON.parse(snapshot()) });
+    if (rollIdx >= 0 && roll[rollIdx] && !$("editor").hidden) reportEdited();
     roll = list; rollIdx = i;
     await loadFile(list[i]);
     const saved = rollEdits.get(list[i]);

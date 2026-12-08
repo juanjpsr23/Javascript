@@ -506,6 +506,7 @@
       grid.prepend(b);
     });
     $("galEmpty").hidden = gal.length > 0;
+    if (gal.length) $("galGrid").hidden = false;
     $("galCount").textContent = gal.length ? `${gal.length} foto${gal.length > 1 ? "s" : ""}` : "";
   };
   document.querySelectorAll(".home-tabs button").forEach((t) => (t.onclick = () => showView(t.dataset.h)));
@@ -588,12 +589,18 @@
   const CREATORS = [
     { id: "jayp", name: "JayP", role: "Eventos, DJs y vida nocturna", owned: true, c: ["#c6ff3d", "#1d2a00"],
       presets: () => window.PRESETS.map((p) => p.name), luts: [], fx: ["Radial Blur cortado", "Resplandor"] },
+    { id: "stills", name: "Stills", role: "Creador", price: 19, c: ["#ff4fd8", "#2a0a24"], isNew: true,
+      presets: () => ["Próximamente"], luts: [], fx: [] },
+    { id: "felipe", name: "Felipe Orbi", role: "Creador", price: 19, c: ["#3dd6ff", "#04202a"], isNew: true,
+      presets: () => ["Próximamente"], luts: [], fx: [] },
+    { id: "alemisle", name: "Alemisle", role: "Influencer", price: 19, c: ["#ffb03d", "#2a1600"], isNew: true,
+      presets: () => ["Próximamente"], luts: [], fx: [] },
     { id: "nocturna", name: "Nocturna Studio", role: "Conciertos y backstage", price: 19, c: ["#7a5cff", "#120a33"],
-      presets: () => ["Neón", "Backstage", "Humo azul", "Strobe", "After", "Tarima"], luts: ["NOC-01", "NOC-02", "NOC-03"], fx: ["Halación", "Dispersión RGB"] },
+      presets: () => ["Neón", "Backstage", "Humo azul", "Strobe", "After", "Tarima"], luts: ["NOC-01", "NOC-02", "NOC-03"], fx: ["Halación"] },
     { id: "valeria", name: "Valeria Ríos", role: "Retrato y moda", price: 24, c: ["#ff7a8a", "#3a0d14"],
       presets: () => ["Piel dorada", "Editorial", "Rosa suave", "Estudio", "Film 400"], luts: ["VR Portrait"], fx: ["Mate"] },
     { id: "kai", name: "Kai Mendoza", role: "Calle y viajes", price: 15, c: ["#3dd6ff", "#04202a"],
-      presets: () => ["Ciudad", "Tokio", "Lluvia", "Concreto"], luts: ["KM Street", "KM Teal"], fx: ["Fuga de luz"] },
+      presets: () => ["Ciudad", "Tokio", "Lluvia", "Concreto"], luts: ["KM Street", "KM Teal"], fx: ["Eco"] },
     { id: "lumen", name: "Lumen Collective", role: "Look de cine", price: 29, c: ["#ffb03d", "#2a1600"],
       presets: () => ["Anamórfico", "Teal & Orange", "Kodak 2383", "Noir", "Desierto", "Hora azul", "Polar"], luts: ["LC 2383", "LC Bleach", "LC Night"], fx: ["Halación", "Grano 35mm"] },
   ];
@@ -609,6 +616,48 @@
     b.onclick = () => openCreator(cr);
     list.appendChild(b);
   });
+  // ---- Inicio: historias de creadores + banner de novedades ----
+  const st = $("stories");
+  const add = document.createElement("button"); add.type = "button"; add.className = "story add"; add.innerHTML = '<i>+</i><small>Abrir</small>';
+  add.onclick = () => $("linkGallery").click(); st.appendChild(add);
+  CREATORS.forEach((cr) => {
+    const b = document.createElement("button"); b.type = "button"; b.className = "story" + (cr.isNew || cr.owned ? " new" : "");
+    const av = cr.id === "jayp" ? '<i style="background-image:url(logo.png);background-color:#000"></i>' : `<i style="${cover(cr.c)}">${initials(cr.name)}</i>`;
+    b.innerHTML = av + `<small>${cr.name}</small>`; b.onclick = () => openCreator(cr); st.appendChild(b);
+  });
+  const SLIDES = [
+    { k: "NUEVO CREADOR", t: "Stills se unió", s: "Mira su perfil ›", c: CREATORS.find((x) => x.id === "stills") },
+    { k: "NUEVO CREADOR", t: "Felipe Orbi se unió", s: "Mira su perfil ›", c: CREATORS.find((x) => x.id === "felipe") },
+    { k: "NUEVA CREADORA", t: "Alemisle se unió", s: "Mira su perfil ›", c: CREATORS.find((x) => x.id === "alemisle") },
+    { k: "NUEVO EFECTO", t: "Eco", s: "En Efectos ›", img: "cam-sample.jpg" },
+    { k: "NUEVO EN AJUSTES", t: "HSL y ruedas de color", s: "Con cuentagotas ›", img: "textures/tex-azul-pelicula.jpg" },
+  ];
+  const hb = $("hBanner"), dots = $("hbDots");
+  SLIDES.forEach((sl, i) => {
+    const d = document.createElement("button"); d.type = "button"; d.className = "hb-slide";
+    d.style.cssText = sl.img ? `background-image:linear-gradient(transparent 35%,#000d),url(${sl.img})` : `${cover(sl.c.c)}`;
+    d.innerHTML = (sl.c ? `<span class="hb-av" style="${cover(sl.c.c)}">${initials(sl.c.name)}</span>` : "") + `<small>${sl.k}</small><b>${sl.t}</b><span>${sl.s}</span>`;
+    d.onclick = () => { if (sl.c) openCreator(sl.c); };
+    hb.appendChild(d); const o = document.createElement("i"); dots.appendChild(o);
+  });
+  const setDot = () => { const i = Math.round(hb.scrollLeft / hb.clientWidth); [...dots.children].forEach((o, j) => o.classList.toggle("on", j === i)); };
+  hb.addEventListener("scroll", setDot, { passive: true }); setDot();
+  setInterval(() => { if ($("dropzone").hidden || document.hidden) return; const i = Math.round(hb.scrollLeft / hb.clientWidth), n = (i + 1) % SLIDES.length; hb.scrollTo({ left: n * hb.clientWidth, behavior: "smooth" }); }, 4500);
+  // pestañas Galería / Editadas
+  document.querySelectorAll(".gal-tabs button").forEach((t) => (t.onclick = () => {
+    document.querySelectorAll(".gal-tabs button").forEach((x) => x.classList.toggle("active", x === t));
+    const ed = t.dataset.g === "edit"; $("galGrid").hidden = ed; $("editGrid").hidden = !ed;
+    $("galEmpty").hidden = ed || gal.length > 0; $("editEmpty").hidden = !ed || $("editGrid").children.length > 0;
+  }));
+  // el editor avisa cuando una foto queda editada (miniatura con su edición)
+  window.onPhotoEdited = (f, thumb) => {
+    const g = $("editGrid"); let b = [...g.children].find((x) => x._f === f);
+    if (!b) { b = document.createElement("button"); b.type = "button"; b.className = "gal-item"; b._f = f; b.onclick = () => app().openFromRoll(gal.length ? gal : [f], Math.max(0, gal.indexOf(f))); }
+    b.innerHTML = `<img src="${thumb}" alt="">`; g.prepend(b);
+  };
+  window.onLeaveEditor = (thumb, name) => { $("contBtn").hidden = false; $("contThumb").style.backgroundImage = `url(${thumb})`; $("contSub").textContent = name || "Vuelve a tu última foto"; };
+  $("contBtn").onclick = () => { $("dropzone").hidden = true; $("editor").hidden = false; };
+
   function openCreator(cr) {
     const pg = $("creatorPage"), locked = !cr.owned;
     const tiles = (arr, kind) => arr.map((name, i) => `<div class="tile ${locked ? "locked" : ""}" style="${cover([cr.c[0] + (i % 2 ? "cc" : ""), cr.c[1]])}"><span>${name}</span>${locked ? "<i>🔒</i>" : ""}<em>${kind}</em></div>`).join("");
