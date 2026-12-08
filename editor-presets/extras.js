@@ -92,12 +92,27 @@
 
   // ---- Estrellas: cada punto de luz fuerte lanza rayos largos con borde arcoíris (filtro star) ----
   // desenfoque que funciona en todos los navegadores (Safari no soporta ctx.filter): reducir y volver a ampliar
+  // Desenfoque suave de verdad (gaussiano aprox.: 3 pasadas de caja) sobre una copia algo reducida;
+  // antes se reducía/ampliaba de golpe y los bordes salían pixelados.
   function softBlur(c, r) {
-    const w = c.width, h = c.height, f = Math.max(1, r / 1.5), sw = Math.max(1, Math.round(w / f)), sh = Math.max(1, Math.round(h / f));
-    const a = document.createElement("canvas"); a.width = sw; a.height = sh; const ax = a.getContext("2d"); ax.imageSmoothingQuality = "high";
+    const w = c.width, h = c.height, f = Math.max(1, r / 4), sw = Math.max(1, Math.round(w / f)), sh = Math.max(1, Math.round(h / f));
     let src = c, cw = w, ch = h;
-    while (cw / 2 > sw) { const t = document.createElement("canvas"); t.width = Math.round(cw / 2); t.height = Math.round(ch / 2); t.getContext("2d").drawImage(src, 0, 0, t.width, t.height); src = t; cw = t.width; ch = t.height; }
-    ax.drawImage(src, 0, 0, sw, sh);
+    while (cw / 2 > sw) { const t = document.createElement("canvas"); t.width = Math.round(cw / 2); t.height = Math.round(ch / 2); const tx = t.getContext("2d"); tx.imageSmoothingQuality = "high"; tx.drawImage(src, 0, 0, t.width, t.height); src = t; cw = t.width; ch = t.height; }
+    const a = document.createElement("canvas"); a.width = sw; a.height = sh; const ax = a.getContext("2d", { willReadFrequently: true }); ax.imageSmoothingQuality = "high"; ax.drawImage(src, 0, 0, sw, sh);
+    const id = ax.getImageData(0, 0, sw, sh), d = id.data, rr = Math.max(1, Math.round(r / f / 1.7));
+    const buf = new Float32Array(sw * sh * 3), tmp = new Float32Array(sw * sh * 3);
+    for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { buf[j] = d[i]; buf[j + 1] = d[i + 1]; buf[j + 2] = d[i + 2]; }
+    const win = 2 * rr + 1;
+    for (let pass = 0; pass < 3; pass++) {
+      for (let y = 0; y < sh; y++) for (let ch3 = 0; ch3 < 3; ch3++) { const o = y * sw; let acc = 0;
+        for (let x = -rr; x <= rr; x++) acc += buf[(o + Math.min(sw - 1, Math.max(0, x))) * 3 + ch3];
+        for (let x = 0; x < sw; x++) { tmp[(o + x) * 3 + ch3] = acc / win; acc += buf[(o + Math.min(sw - 1, x + rr + 1)) * 3 + ch3] - buf[(o + Math.max(0, x - rr)) * 3 + ch3]; } }
+      for (let x = 0; x < sw; x++) for (let ch3 = 0; ch3 < 3; ch3++) { let acc = 0;
+        for (let y = -rr; y <= rr; y++) acc += tmp[(Math.min(sh - 1, Math.max(0, y)) * sw + x) * 3 + ch3];
+        for (let y = 0; y < sh; y++) { buf[(y * sw + x) * 3 + ch3] = acc / win; acc += tmp[(Math.min(sh - 1, y + rr + 1) * sw + x) * 3 + ch3] - tmp[(Math.max(0, y - rr) * sw + x) * 3 + ch3]; } }
+    }
+    for (let i = 0, j = 0; i < d.length; i += 4, j += 3) { d[i] = buf[j]; d[i + 1] = buf[j + 1]; d[i + 2] = buf[j + 2]; d[i + 3] = 255; }
+    ax.putImageData(id, 0, 0);
     const b = document.createElement("canvas"); b.width = w; b.height = h; const bx = b.getContext("2d"); bx.imageSmoothingQuality = "high"; bx.drawImage(a, 0, 0, w, h);
     return b;
   }
