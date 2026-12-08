@@ -49,7 +49,6 @@
         outputColor: 1,      // sRGB
         userQual: 3,         // interpolación AHD
         highlight: 2,        // mezcla en altas luces (sin manchas rosadas)
-        fbddNoiserd: 2,      // reducción de ruido antes de interpolar
       });
       const img = await raw.imageData();
       if (!img || !img.data) throw new Error("LibRaw no devolvió imagen");
@@ -102,18 +101,25 @@
     for (let i = 0; i < px.length; i += 4) { px[i] = luts[0][px[i]]; px[i + 1] = luts[1][px[i + 1]]; px[i + 2] = luts[2][px[i + 2]]; }
   }
   // Ruido de color: suavizar solo el color (Cb/Cr) y dejar intacto el detalle de luz
+  // (a 1/4 de resolución para no agotar la memoria del iPhone)
   function chromaDenoise(px, w, h) {
-    const n = w * h, cb = new Float32Array(n), cr = new Float32Array(n), tmp = new Float32Array(n);
-    for (let i = 0, k = 0; i < n; i++, k += 4) { const r = px[k], g = px[k + 1], b = px[k + 2], y = 0.299 * r + 0.587 * g + 0.114 * b; cb[i] = b - y; cr[i] = r - y; }
-    const R = Math.max(2, Math.round(Math.max(w, h) / 1500));
-    const box = (a) => { for (let pass = 0; pass < 2; pass++) {
-      for (let y = 0; y < h; y++) { const o = y * w; let s = 0; for (let x = -R; x <= R; x++) s += a[o + Math.min(w - 1, Math.max(0, x))];
-        for (let x = 0; x < w; x++) { tmp[o + x] = s / (2 * R + 1); s += a[o + Math.min(w - 1, x + R + 1)] - a[o + Math.max(0, x - R)]; } }
-      for (let x = 0; x < w; x++) { let s = 0; for (let y = -R; y <= R; y++) s += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
-        for (let y = 0; y < h; y++) { a[y * w + x] = s / (2 * R + 1); s += tmp[Math.min(h - 1, y + R + 1) * w + x] - tmp[Math.max(0, y - R) * w + x]; } } } };
+    const F = 4, sw = Math.ceil(w / F), sh = Math.ceil(h / F), m = sw * sh;
+    const cb = new Float32Array(m), cr = new Float32Array(m), cnt = new Float32Array(m), tmp = new Float32Array(m);
+    for (let y = 0; y < h; y++) for (let x = 0, k = y * w * 4; x < w; x++, k += 4) {
+      const r = px[k], g = px[k + 1], b = px[k + 2], Y = 0.299 * r + 0.587 * g + 0.114 * b, q = ((y / F) | 0) * sw + ((x / F) | 0);
+      cb[q] += b - Y; cr[q] += r - Y; cnt[q]++; }
+    for (let i = 0; i < m; i++) { cb[i] /= cnt[i]; cr[i] /= cnt[i]; }
+    const R = 1, box = (a) => { for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { let s = 0, n = 0; for (let d = -R; d <= R; d++) { const xx = x + d; if (xx >= 0 && xx < sw) { s += a[y * sw + xx]; n++; } } tmp[y * sw + x] = s / n; }
+      for (let y = 0; y < sh; y++) for (let x = 0; x < sw; x++) { let s = 0, n = 0; for (let d = -R; d <= R; d++) { const yy = y + d; if (yy >= 0 && yy < sh) { s += tmp[yy * sw + x]; n++; } } a[y * sw + x] = s / n; } } };
     box(cb); box(cr);
-    for (let i = 0, k = 0; i < n; i++, k += 4) { const r = px[k], g = px[k + 1], b = px[k + 2], y = 0.299 * r + 0.587 * g + 0.114 * b;
-      const R2 = y + cr[i], B2 = y + cb[i], G2 = (y - 0.299 * R2 - 0.114 * B2) / 0.587; px[k] = R2; px[k + 1] = G2; px[k + 2] = B2; }
+    for (let y = 0; y < h; y++) { const fy = Math.min(sh - 1.001, Math.max(0, (y + 0.5) / F - 0.5)), y0 = fy | 0, ty = fy - y0;
+      for (let x = 0, k = y * w * 4; x < w; x++, k += 4) { const fx = Math.min(sw - 1.001, Math.max(0, (x + 0.5) / F - 0.5)), x0 = fx | 0, tx = fx - x0;
+        const i00 = y0 * sw + x0, i01 = i00 + 1, i10 = i00 + sw, i11 = i10 + 1;
+        const Cb = (cb[i00] * (1 - tx) + cb[i01] * tx) * (1 - ty) + (cb[i10] * (1 - tx) + cb[i11] * tx) * ty;
+        const Cr = (cr[i00] * (1 - tx) + cr[i01] * tx) * (1 - ty) + (cr[i10] * (1 - tx) + cr[i11] * tx) * ty;
+        const r = px[k], g = px[k + 1], b = px[k + 2], Y = 0.299 * r + 0.587 * g + 0.114 * b;
+        const R2 = Y + Cr, B2 = Y + Cb; px[k] = R2; px[k + 1] = (Y - 0.299 * R2 - 0.114 * B2) / 0.587; px[k + 2] = B2; } }
   }
   const toLinTab = new Float32Array(256).map((_, i) => toLin(i / 255));
 
