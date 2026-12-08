@@ -451,3 +451,12 @@ body.hsl-picking .frame { cursor:ew-resize; }
 .stories, .hb-wrap, .hbanner { min-width:0; max-width:100%; box-sizing:border-box; }
 .hb-wrap { width:calc(100% - 32px); }
 .story i[style*="logo"] { background-size:78% !important; background-repeat:no-repeat; }
+
+/* menú del inicio abajo, como app */
+.home-nav { position:fixed !important; left:0; right:0; bottom:0; top:auto !important; z-index:50; display:flex !important; justify-content:space-around; background:rgba(16,16,18,.96); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); border-top:1px solid #222; border-radius:0 !important; padding:8px 0 calc(8px + env(safe-area-inset-bottom)) !important; margin:0 !important; width:auto !important; }
+.home-nav button { flex:1; background:none !important; color:#fff !important; opacity:.55; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:11px !important; padding:4px 0 !important; border-radius:0 !important; box-shadow:none !important; }
+.home-nav button i { font-style:normal; font-size:20px; line-height:1; }
+.home-nav button.active { opacity:1; color:var(--accent) !important; }
+#dropzone.home { padding-bottom:calc(76px + env(safe-area-inset-bottom)) !important; }
+body.gal-only #stories, body.gal-only .hb-wrap, body.gal-only #contBtn { display:none !important; }
+#editor:not([hidden]) ~ * .home-nav { display:none !important; }

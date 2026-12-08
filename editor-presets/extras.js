@@ -512,7 +512,10 @@
   document.querySelectorAll(".home-tabs button").forEach((t) => (t.onclick = () => showView(t.dataset.h)));
   function showView(v) {
     document.querySelectorAll(".home-tabs button").forEach((t) => t.classList.toggle("active", t.dataset.h === v));
-    document.querySelectorAll(".home-view").forEach((s) => (s.hidden = s.dataset.view !== v));
+    // Inicio y Galería usan la misma vista; Galería muestra solo las fotos
+    document.body.classList.toggle("gal-only", v === "galeria");
+    const view = v === "inicio" ? "galeria" : v;
+    document.querySelectorAll(".home-view").forEach((s) => (s.hidden = s.dataset.view !== view));
     $("creatorPage").hidden = true;
     $("dropzone").scrollTop = 0;
     if (v !== "camara") camStop(); else if (!camStream && $("camResult").hidden) camSample();
@@ -589,20 +592,12 @@
   const CREATORS = [
     { id: "jayp", name: "JayP", role: "Eventos, DJs y vida nocturna", owned: true, c: ["#c6ff3d", "#1d2a00"],
       presets: () => window.PRESETS.map((p) => p.name), luts: [], fx: ["Radial Blur cortado", "Resplandor"] },
-    { id: "stills", name: "Stills", role: "Creador", price: 19, c: ["#ff4fd8", "#2a0a24"], isNew: true,
+    { id: "stills", name: "Stillz", role: "Creador", price: 19, c: ["#ff4fd8", "#2a0a24"], isNew: true,
       presets: () => ["Próximamente"], luts: [], fx: [] },
-    { id: "felipe", name: "Felipe Orbi", role: "Creador", price: 19, c: ["#3dd6ff", "#04202a"], isNew: true,
+    { id: "felipe", name: "Felipe Orvi", role: "Creador", price: 19, c: ["#3dd6ff", "#04202a"], isNew: true,
       presets: () => ["Próximamente"], luts: [], fx: [] },
-    { id: "alemisle", name: "Alemisle", role: "Influencer", price: 19, c: ["#ffb03d", "#2a1600"], isNew: true,
+    { id: "alemisle", name: "Alemizzle", role: "Influencer", price: 19, c: ["#ffb03d", "#2a1600"], isNew: true,
       presets: () => ["Próximamente"], luts: [], fx: [] },
-    { id: "nocturna", name: "Nocturna Studio", role: "Conciertos y backstage", price: 19, c: ["#7a5cff", "#120a33"],
-      presets: () => ["Neón", "Backstage", "Humo azul", "Strobe", "After", "Tarima"], luts: ["NOC-01", "NOC-02", "NOC-03"], fx: ["Halación"] },
-    { id: "valeria", name: "Valeria Ríos", role: "Retrato y moda", price: 24, c: ["#ff7a8a", "#3a0d14"],
-      presets: () => ["Piel dorada", "Editorial", "Rosa suave", "Estudio", "Film 400"], luts: ["VR Portrait"], fx: ["Mate"] },
-    { id: "kai", name: "Kai Mendoza", role: "Calle y viajes", price: 15, c: ["#3dd6ff", "#04202a"],
-      presets: () => ["Ciudad", "Tokio", "Lluvia", "Concreto"], luts: ["KM Street", "KM Teal"], fx: ["Eco"] },
-    { id: "lumen", name: "Lumen Collective", role: "Look de cine", price: 29, c: ["#ffb03d", "#2a1600"],
-      presets: () => ["Anamórfico", "Teal & Orange", "Kodak 2383", "Noir", "Desierto", "Hora azul", "Polar"], luts: ["LC 2383", "LC Bleach", "LC Night"], fx: ["Halación", "Grano 35mm"] },
   ];
   const initials = (n) => n.split(" ").map((w) => w[0]).slice(0, 2).join("");
   const cover = (c) => `background:radial-gradient(120% 120% at 20% 0%, ${c[0]}, ${c[1]} 70%)`;
@@ -626,9 +621,9 @@
     b.innerHTML = av + `<small>${cr.name}</small>`; b.onclick = () => openCreator(cr); st.appendChild(b);
   });
   const SLIDES = [
-    { k: "NUEVO CREADOR", t: "Stills se unió", s: "Mira su perfil ›", c: CREATORS.find((x) => x.id === "stills") },
-    { k: "NUEVO CREADOR", t: "Felipe Orbi se unió", s: "Mira su perfil ›", c: CREATORS.find((x) => x.id === "felipe") },
-    { k: "NUEVA CREADORA", t: "Alemisle se unió", s: "Mira su perfil ›", c: CREATORS.find((x) => x.id === "alemisle") },
+    { k: "NUEVO CREADOR", t: "Stillz se unió", s: "Mira su perfil ›", c: CREATORS.find((x) => x.id === "stills") },
+    { k: "NUEVO CREADOR", t: "Felipe Orvi se unió", s: "Mira su perfil ›", c: CREATORS.find((x) => x.id === "felipe") },
+    { k: "NUEVA CREADORA", t: "Alemizzle se unió", s: "Mira su perfil ›", c: CREATORS.find((x) => x.id === "alemisle") },
     { k: "NUEVO EFECTO", t: "Eco", s: "En Efectos ›", img: "cam-sample.jpg" },
     { k: "NUEVO EN AJUSTES", t: "HSL y ruedas de color", s: "Con cuentagotas ›", img: "textures/tex-azul-pelicula.jpg" },
   ];
@@ -669,9 +664,10 @@
       ${cr.luts.length ? `<h3>LUTs</h3><div class="tiles">${tiles(cr.luts, "LUT")}</div>` : ""}
       <h3>Efectos</h3><div class="tiles">${tiles(cr.fx, "Efecto")}</div>`;
     pg.querySelector(".cp-back").onclick = () => showView("creadores");
+    document.querySelectorAll(".home-tabs button").forEach((t) => t.classList.toggle("active", t.dataset.h === "creadores"));
     pg.querySelector(".cp-cta").onclick = () => {
       if (locked) { const m = pg.querySelector(".cp-cta"); m.textContent = "Pagos próximamente"; m.disabled = true; }
-      else { showView("galeria"); if (!gal.length) $("linkGallery").click(); }
+      else { showView("inicio"); if (!gal.length) $("linkGallery").click(); }
     };
     document.querySelectorAll(".home-view").forEach((s) => (s.hidden = true));
     pg.hidden = false; $("dropzone").scrollTop = 0;
