@@ -15,30 +15,64 @@
   const isRaw = (file) => RAW_EXT.includes((file.name.split(".").pop() || "").toLowerCase());
 
   // ---------- 1) Revelado completo con LibRaw ----------
+  // Revelado en luz LINEAL de 16 bits, sin brillo automático (el brillo automático de LibRaw
+  // quemaba las luces de conciertos). Después: exposición igualada a la vista previa de la cámara
+  // (lo que ves al elegir la foto) y un hombro suave que recupera las altas luces.
+  const toLin = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+  const enc = (v) => (v <= 0.0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - 0.055);
+  function medianLin(getLum, n, step) {
+    const h = new Uint32Array(4096); let cnt = 0;
+    for (let i = 0; i < n; i += step) { h[Math.min(4095, (getLum(i) * 4095) | 0)]++; cnt++; }
+    let acc = 0; for (let k = 0; k < 4096; k++) { acc += h[k]; if (acc >= cnt / 2) return Math.max(1e-4, k / 4095); }
+    return 0.18;
+  }
+  async function previewMedian(buffer) {
+    try {
+      const c = await decodePreview(buffer.slice(0)), w = 96, h = Math.max(1, Math.round(96 * c.height / c.width));
+      const t = document.createElement("canvas"); t.width = w; t.height = h; const g = t.getContext("2d"); g.drawImage(c, 0, 0, w, h);
+      const d = g.getImageData(0, 0, w, h).data;
+      return medianLin((i) => 0.2126 * toLin(d[i * 4] / 255) + 0.7152 * toLin(d[i * 4 + 1] / 255) + 0.0722 * toLin(d[i * 4 + 2] / 255), w * h, 1);
+    } catch (e) { return null; }
+  }
   async function decodeFull(buffer) {
     const { default: LibRaw } = await import(new URL("vendor/libraw/index.js", document.baseURI).href);
+    const target = await previewMedian(buffer);
     const raw = new LibRaw();
     try {
       await raw.open(new Uint8Array(buffer), {
         useCameraWb: true,   // balance de blancos de la cámara
-        bright: 1.35,        // brillo base parecido al revelado de Lightroom
-        outputBps: 8,
+        noAutoBright: true,  // sin brillo automático
+        bright: 1,
+        outputBps: 16,
+        gamm: [1, 1],        // salida lineal: la curva la ponemos nosotros
         outputColor: 1,      // sRGB
         userQual: 3,         // interpolación AHD
-        highlight: 0,
+        highlight: 2,        // mezcla en altas luces (sin manchas rosadas)
       });
       const img = await raw.imageData();
       if (!img || !img.data) throw new Error("LibRaw no devolvió imagen");
       const { width, height, colors, data } = img;
+      const max = data instanceof Uint8Array || data instanceof Uint8ClampedArray ? 255 : 65535;
+      const n = width * height, C = colors || 3;
+      const lum = (i) => { const j = i * C; return (0.2126 * data[j] + 0.7152 * data[j + (C > 1 ? 1 : 0)] + 0.0722 * data[j + (C > 2 ? 2 : 0)]) / max; };
+      const mRaw = medianLin(lum, n, Math.max(1, (n / 40000) | 0));
+      const gain = Math.min(16, Math.max(0.5, (target || 0.12) / mRaw));
+      // tabla: valor lineal del sensor → sRGB 8 bits con hombro suave
+      const mid = Math.max(0.02, (target || 0.12)), S = 0.72, lut = new Uint8ClampedArray(65536);
+      for (let v = 0; v < 65536; v++) { let x = v / 65535 * gain; if (x > 0) x = mid * Math.pow(x / mid, 1.18); if (x > S) x = S + (1 - S) * (1 - Math.exp(-(x - S) / (1 - S))); lut[v] = Math.round(enc(Math.min(1, x)) * 255); }
+      const sc = 65535 / max;
       const canvas = document.createElement("canvas");
       canvas.width = width; canvas.height = height;
       const ctx = canvas.getContext("2d");
       const out = ctx.createImageData(width, height);
-      const px = out.data, n = width * height;
-      for (let i = 0, j = 0, k = 0; i < n; i++, j += colors, k += 4) {
-        px[k] = data[j];
-        px[k + 1] = colors > 1 ? data[j + 1] : data[j];
-        px[k + 2] = colors > 2 ? data[j + 2] : data[j];
+      const px = out.data;
+      for (let i = 0, j = 0, k = 0; i < n; i++, j += C, k += 4) {
+        // el hombro se calcula sobre el canal más alto para no cambiar el color de las luces
+        const r = data[j] * sc, g = (C > 1 ? data[j + 1] : data[j]) * sc, b = (C > 2 ? data[j + 2] : data[j]) * sc;
+        const m = Math.max(r, g, b) | 0;
+        if (m * gain / 65535 > S && m > 0) { const f = lut[Math.min(65535, m)] / 255, lm = toLinTab[Math.round(f * 255)], kk = lm / (m * gain / 65535);
+          px[k] = Math.round(enc(Math.min(1, r * gain / 65535 * kk)) * 255); px[k + 1] = Math.round(enc(Math.min(1, g * gain / 65535 * kk)) * 255); px[k + 2] = Math.round(enc(Math.min(1, b * gain / 65535 * kk)) * 255); }
+        else { px[k] = lut[r | 0]; px[k + 1] = lut[g | 0]; px[k + 2] = lut[b | 0]; }
         px[k + 3] = 255;
       }
       ctx.putImageData(out, 0, 0);
@@ -47,6 +81,7 @@
       raw.dispose();
     }
   }
+  const toLinTab = new Float32Array(256).map((_, i) => toLin(i / 255));
 
   // ---------- 2) Vista previa JPEG incrustada ----------
   // Ojo: en un DNG exportado desde Lightroom esta vista previa puede venir YA editada.
