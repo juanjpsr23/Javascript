@@ -460,3 +460,18 @@ body.hsl-picking .frame { cursor:ew-resize; }
 #dropzone.home { padding-bottom:calc(76px + env(safe-area-inset-bottom)) !important; }
 body.gal-only #stories, body.gal-only .hb-wrap, body.gal-only #contBtn { display:none !important; }
 #editor:not([hidden]) ~ * .home-nav { display:none !important; }
+
+/* ===== Iconos unificados: línea fina, gris; activo blanco con punto verde debajo ===== */
+.has-ic > span, .has-ic > i { background:none !important; box-shadow:none !important; filter:none !important; width:auto !important; height:auto !important; position:relative; display:flex !important; flex-direction:column; align-items:center; color:#8d8d93 !important; }
+.ic-svg { width:24px; height:24px; display:block; }
+.chip.has-ic > span .ic-svg { width:26px; height:26px; }
+.has-ic { color:#8d8d93 !important; }
+.has-ic.active, .has-ic.on { color:#fff !important; }
+.has-ic.active > span, .has-ic.active > i, .has-ic.on > span { color:#fff !important; }
+.has-ic > span::after, .has-ic > i::after { content:""; width:5px; height:5px; border-radius:50%; margin-top:4px; background:transparent; }
+.has-ic.active > span::after, .has-ic.active > i::after, .has-ic.on > span::after { background:var(--accent); }
+.chip.has-ic.sel > span { box-shadow:none !important; }
+.chip.has-ic.changed::after { top:0; right:14px; }
+.home-nav button.has-ic.active { color:#fff !important; }
+.chip.has-ic, .chip.has-ic.active, .chip.has-ic.on, .tool.has-ic { background:transparent !important; box-shadow:none !important; border:0 !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
+.chip.has-ic > span, .chip.has-ic.active > span, .chip.has-ic.on > span { background:transparent !important; border-radius:0 !important; }
