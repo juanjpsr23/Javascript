@@ -402,3 +402,8 @@ input[type=range].hue-track { border-radius:6px; height:6px; }
 .cg-dot { position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 4px rgba(0,0,0,.8); pointer-events:none; }
 .cg-info { text-align:center; font-size:12px; opacity:.75; margin-bottom:4px; }
 .cg-knob { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 4px rgba(0,0,0,.8); pointer-events:none; }
+.hsl-pick { display:flex; align-items:center; justify-content:center; gap:6px; flex-wrap:wrap; padding:2px 0 4px; }
+.hsl-pick .chip.on span { background:var(--accent); color:#000; }
+.hsl-pick .chip.on { color:var(--accent); }
+body.hsl-picking .frame { cursor:ew-resize; }
+.hsl-mark { position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.6), 0 2px 8px rgba(0,0,0,.6); pointer-events:none; z-index:5; }

@@ -330,7 +330,7 @@
   // ---- Zoom: pellizcar, arrastrar y doble toque. Mantener presionado = original ----
   const zoom = { s: 1, x: 0, y: 0 };
   const pts = new Map();
-  let pinch = null, pan = null, holdT = null, lastTap = 0, moved = false;
+  let pinch = null, pan = null, holdT = null, lastTap = 0, moved = false, dragOn = null;
   const applyZoom = () => {
     const r = frame.getBoundingClientRect(), w = r.width / zoom.s, h = r.height / zoom.s;
     const mx = (w * (zoom.s - 1)) / 2, my = (h * (zoom.s - 1)) / 2;
@@ -345,11 +345,14 @@
     clearTimeout(holdT); showOrig(false);
     if (pts.size === 2) { pinch = { d: dist(), s: zoom.s }; pan = null; moved = true; return; }
     moved = false; pan = { x: e.clientX, y: e.clientY, zx: zoom.x, zy: zoom.y };
+    if (window.photoDrag && pts.size === 1) { const r = $("editedCanvas").getBoundingClientRect(); dragOn = { x: e.clientX };
+      window.photoDrag.start((e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height, e.clientX - frame.getBoundingClientRect().left, e.clientY - frame.getBoundingClientRect().top); return; }
     if (!window.photoTap) holdT = setTimeout(() => { if (!moved && pts.size === 1) showOrig(true); }, 350);
   });
   frame.addEventListener("pointermove", (e) => {
     if (!pts.has(e.pointerId)) return;
     pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (dragOn && pts.size === 1) { moved = true; window.photoDrag && window.photoDrag.move(e.clientX - dragOn.x); return; }
     if (pinch && pts.size === 2) { zoom.s = Math.max(1, Math.min(6, pinch.s * dist() / pinch.d)); applyZoom(); return; }
     if (pan) {
       const dx = e.clientX - pan.x, dy = e.clientY - pan.y;
@@ -359,6 +362,7 @@
   });
   const up = (e) => {
     pts.delete(e.pointerId); clearTimeout(holdT); showOrig(false);
+    if (dragOn) { dragOn = null; pan = null; window.photoDrag && window.photoDrag.end(); return; }
     if (pts.size < 2) pinch = null;
     if (pts.size === 1) { const p = [...pts.values()][0]; pan = { x: p.x, y: p.y, zx: zoom.x, zy: zoom.y }; return; }
     if (pts.size === 0 && !moved && e.type === "pointerup" && window.photoTap) {   // modo "tocar la foto" (p. ej. quitar estrellas)
@@ -416,7 +420,42 @@
     ["Curva", [["curve", "Curva", "∿", 0, 1, 1]]],
   ];
   const HSL_BANDS = [["Rojo", "#e5383b"], ["Naranja", "#f28c28"], ["Amarillo", "#f2d024"], ["Verde", "#3fbf4a"], ["Aguamarina", "#2ec4c4"], ["Azul", "#3a5bd9"], ["Morado", "#8e44d9"], ["Magenta", "#d93ab5"]];
-  let hslBand = 0, cgZone = "s";
+  let hslBand = 0, cgZone = "s", hslPick = false, hslPickMode = "s";
+  const HSL_CENTERS = [29, 53, 110, 143, -165, -96, -66, -32].map((d) => d * Math.PI / 180);
+  // banda(s) de un color sRGB 0–255: [banda, vecina, peso de la vecina] (mismo reparto que el motor)
+  function hslBandsOf(R, G, B) {
+    const lin = [R, G, B].map((c) => { c /= 255; return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4; });
+    const l = Math.cbrt(0.4122214708 * lin[0] + 0.5363325363 * lin[1] + 0.0514459929 * lin[2]), m = Math.cbrt(0.2119034982 * lin[0] + 0.6806995451 * lin[1] + 0.1073969566 * lin[2]), q = Math.cbrt(0.0883024619 * lin[0] + 0.2817188376 * lin[1] + 0.6299787005 * lin[2]);
+    const a = 1.9779984951 * l - 2.428592205 * m + 0.4505937099 * q, b = 0.0259040371 * l + 0.7827717662 * m - 0.808675766 * q, hue = Math.atan2(b, a);
+    for (let j = 0; j < 8; j++) { let span = HSL_CENTERS[(j + 1) % 8] - HSL_CENTERS[j]; if (span <= 0) span += 2 * Math.PI; let d = hue - HSL_CENTERS[j]; while (d < 0) d += 2 * Math.PI;
+      if (d < span) return [j, (j + 1) % 8, 0.5 - 0.5 * Math.cos(Math.PI * d / span), Math.hypot(a, b)]; }
+    return [0, 1, 0, 0];
+  }
+  // cuentagotas / ajuste señalando: tocar la foto y deslizar a la derecha (+) o a la izquierda (−)
+  function setHslPick(on) {
+    hslPick = on; document.body.classList.toggle("hsl-picking", on);
+    let st = null, mark = $("hslMark");
+    if (!mark) { mark = document.createElement("div"); mark.id = "hslMark"; mark.className = "hsl-mark"; frame.appendChild(mark); }
+    mark.hidden = true;
+    window.photoDrag = on ? {
+      start(nx, ny, fx, fy) {
+        const c = $("editedCanvas"), x = Math.min(c.width - 1, Math.max(0, nx * c.width | 0)), y = Math.min(c.height - 1, Math.max(0, ny * c.height | 0));
+        const px = c.getContext("2d").getImageData(x, y, 1, 1).data, [j, k, sw] = hslBandsOf(px[0], px[1], px[2]);
+        hslBand = sw > 0.5 ? k : j; const key = "hsl_" + hslPickMode;
+        st = { j, k, sw, a: state.adj[key + j] || 0, b: state.adj[key + k] || 0, key }; remember();
+        mark.style.left = fx + "px"; mark.style.top = fy + "px"; mark.style.background = `rgb(${px[0]},${px[1]},${px[2]})`; mark.hidden = false;
+        renderAdj();
+      },
+      move(dx) {
+        if (!st) return; const d = dx / 2.2, cl = (v) => Math.round(Math.max(-100, Math.min(100, v)));
+        state.adj[st.key + st.j] = cl(st.a + d * (1 - st.sw)); state.adj[st.key + st.k] = cl(st.b + d * st.sw);
+        const inp = $("adjList").querySelectorAll("input[type=range]")[{ h: 0, s: 1, l: 2 }[hslPickMode]];
+        if (inp) { inp.value = state.adj[st.key + hslBand] || 0; inp.dispatchEvent(new Event("sync")); fill(inp); const out = inp.parentElement.querySelector("b"); if (out) out.textContent = inp.value; }
+        clearTimeout(adjT); adjT = setTimeout(updatePreview, 90);
+      },
+      end() { st = null; mark.hidden = true; renderAdj(); },
+    } : null;
+  }
   // ajustes del usuario → parámetros para Lightroom.adjust (fórmulas estilo LightCraft)
   function adjToLR() {
     const a = state.adj;
@@ -448,6 +487,15 @@
     return r;
   }
   function renderHSL(list) {
+    const bar = document.createElement("div"); bar.className = "hsl-pick";
+    const pick = document.createElement("button"); pick.type = "button"; pick.className = "chip" + (hslPick ? " on" : ""); pick.innerHTML = "<span>⊙</span>Señalar";
+    pick.title = "Toca un color de la foto y desliza: derecha = más, izquierda = menos";
+    pick.onclick = () => { setHslPick(!hslPick); renderAdj(); };
+    bar.appendChild(pick);
+    if (hslPick) [["h", "Tono"], ["s", "Saturación"], ["l", "Luminancia"]].forEach(([m, t]) => { const b = document.createElement("button"); b.type = "button";
+      b.className = "tab" + (m === hslPickMode ? " active" : ""); b.textContent = t; b.onclick = () => { hslPickMode = m; renderAdj(); }; bar.appendChild(b); });
+    list.appendChild(bar);
+    if (hslPick) { const tip = document.createElement("div"); tip.className = "cg-info"; tip.textContent = "Toca un color en la foto y desliza → más / ← menos"; list.appendChild(tip); }
     const dots = document.createElement("div"); dots.className = "hsl-dots";
     HSL_BANDS.forEach(([n, c], j) => { const d = document.createElement("button"); d.type = "button"; d.className = "hsl-dot" + (j === hslBand ? " active" : "");
       d.style.background = c; d.setAttribute("aria-label", n); d.title = n; d.onclick = () => { hslBand = j; renderAdj(); }; dots.appendChild(d); });
@@ -519,6 +567,7 @@
     });
     const list = $("adjList"); list.innerHTML = "";
     const gt = ADJ[adjGroup][0];
+    if (gt !== "HSL" && hslPick) setHslPick(false);
     if (gt === "HSL") return renderHSL(list);
     if (gt === "Gradación") return renderGrading(list);
     ADJ[adjGroup][1].forEach(([key, label, , min, max, step]) => adjRow(list, key, label, min, max, step));
