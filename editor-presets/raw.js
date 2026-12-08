@@ -26,9 +26,10 @@
     let acc = 0; for (let k = 0; k < 4096; k++) { acc += h[k]; if (acc >= cnt / 2) return Math.max(1e-4, k / 4095); }
     return 0.18;
   }
+  let lastPreview = null;
   async function previewMedian(buffer) {
     try {
-      const c = await decodePreview(buffer.slice(0)), w = 96, h = Math.max(1, Math.round(96 * c.height / c.width));
+      const c = await decodePreview(buffer.slice(0)); lastPreview = c; const w = 96, h = Math.max(1, Math.round(96 * c.height / c.width));
       const t = document.createElement("canvas"); t.width = w; t.height = h; const g = t.getContext("2d"); g.drawImage(c, 0, 0, w, h);
       const d = g.getImageData(0, 0, w, h).data;
       return medianLin((i) => 0.2126 * toLin(d[i * 4] / 255) + 0.7152 * toLin(d[i * 4 + 1] / 255) + 0.0722 * toLin(d[i * 4 + 2] / 255), w * h, 1);
@@ -48,6 +49,7 @@
         outputColor: 1,      // sRGB
         userQual: 3,         // interpolación AHD
         highlight: 2,        // mezcla en altas luces (sin manchas rosadas)
+        fbddNoiserd: 2,      // reducción de ruido antes de interpolar
       });
       const img = await raw.imageData();
       if (!img || !img.data) throw new Error("LibRaw no devolvió imagen");
@@ -75,11 +77,43 @@
         else { px[k] = lut[r | 0]; px[k + 1] = lut[g | 0]; px[k + 2] = lut[b | 0]; }
         px[k + 3] = 255;
       }
+      if (lastPreview) matchToPreview(px, width, height, lastPreview);
+      chromaDenoise(px, width, height);
       ctx.putImageData(out, 0, 0);
       return canvas;
     } finally {
       raw.dispose();
     }
+  }
+  // Igualar el color y el contraste a la foto de la cámara (lo que muestra la galería):
+  // emparejamiento de histogramas por canal entre el revelado y la vista previa incrustada.
+  function hist3(d, step) { const h = [new Float64Array(256), new Float64Array(256), new Float64Array(256)];
+    for (let i = 0; i < d.length; i += 4 * step) { h[0][d[i]]++; h[1][d[i + 1]]++; h[2][d[i + 2]]++; } return h; }
+  function cdf(h) { const c = new Float64Array(256); let a = 0, t = 0; for (const v of h) t += v; for (let i = 0; i < 256; i++) { a += h[i]; c[i] = a / t; } return c; }
+  function matchToPreview(px, w, h, prev) {
+    const pw = Math.min(prev.width, 640), ph = Math.round(pw * prev.height / prev.width);
+    const t = document.createElement("canvas"); t.width = pw; t.height = ph; const g = t.getContext("2d"); g.drawImage(prev, 0, 0, pw, ph);
+    const hp = hist3(g.getImageData(0, 0, pw, ph).data, 1), hr = hist3(px, Math.max(1, ((w * h) / (pw * ph)) | 0));
+    const luts = [0, 1, 2].map((c) => { const a = cdf(hr[c]), b = cdf(hp[c]), L = new Uint8Array(256); let j = 0;
+      for (let i = 0; i < 256; i++) { while (j < 255 && b[j] < a[i]) j++; L[i] = j; }
+      // suavizar la tabla para no crear saltos
+      const S = new Uint8Array(256); for (let i = 0; i < 256; i++) { let s = 0, n = 0; for (let k = -3; k <= 3; k++) { const q = i + k; if (q >= 0 && q < 256) { s += L[q]; n++; } } S[i] = Math.round(s / n); }
+      for (let i = 1; i < 256; i++) if (S[i] < S[i - 1]) S[i] = S[i - 1]; return S; });
+    for (let i = 0; i < px.length; i += 4) { px[i] = luts[0][px[i]]; px[i + 1] = luts[1][px[i + 1]]; px[i + 2] = luts[2][px[i + 2]]; }
+  }
+  // Ruido de color: suavizar solo el color (Cb/Cr) y dejar intacto el detalle de luz
+  function chromaDenoise(px, w, h) {
+    const n = w * h, cb = new Float32Array(n), cr = new Float32Array(n), tmp = new Float32Array(n);
+    for (let i = 0, k = 0; i < n; i++, k += 4) { const r = px[k], g = px[k + 1], b = px[k + 2], y = 0.299 * r + 0.587 * g + 0.114 * b; cb[i] = b - y; cr[i] = r - y; }
+    const R = Math.max(2, Math.round(Math.max(w, h) / 1500));
+    const box = (a) => { for (let pass = 0; pass < 2; pass++) {
+      for (let y = 0; y < h; y++) { const o = y * w; let s = 0; for (let x = -R; x <= R; x++) s += a[o + Math.min(w - 1, Math.max(0, x))];
+        for (let x = 0; x < w; x++) { tmp[o + x] = s / (2 * R + 1); s += a[o + Math.min(w - 1, x + R + 1)] - a[o + Math.max(0, x - R)]; } }
+      for (let x = 0; x < w; x++) { let s = 0; for (let y = -R; y <= R; y++) s += tmp[Math.min(h - 1, Math.max(0, y)) * w + x];
+        for (let y = 0; y < h; y++) { a[y * w + x] = s / (2 * R + 1); s += tmp[Math.min(h - 1, y + R + 1) * w + x] - tmp[Math.max(0, y - R) * w + x]; } } } };
+    box(cb); box(cr);
+    for (let i = 0, k = 0; i < n; i++, k += 4) { const r = px[k], g = px[k + 1], b = px[k + 2], y = 0.299 * r + 0.587 * g + 0.114 * b;
+      const R2 = y + cr[i], B2 = y + cb[i], G2 = (y - 0.299 * R2 - 0.114 * B2) / 0.587; px[k] = R2; px[k + 1] = G2; px[k + 2] = B2; }
   }
   const toLinTab = new Float32Array(256).map((_, i) => toLin(i / 255));
 
