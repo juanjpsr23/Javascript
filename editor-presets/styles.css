@@ -391,3 +391,13 @@ body.erasing .dock, body.erasing .dock * { pointer-events:none; }
 .erase-bar { position:fixed; left:0; right:0; bottom:0; z-index:60; display:flex; align-items:center; gap:10px; padding:12px 16px calc(12px + env(safe-area-inset-bottom)); background:#0e0e10; color:#fff; font-size:14px; }
 .erase-bar span { flex:1; opacity:.85; }
 .erase-ok { width:44px; height:44px; border-radius:50%; border:0; background:#fff; color:#000; font-size:22px; font-weight:700; }
+
+/* HSL y Gradación de color */
+.hsl-dots { display:flex; justify-content:center; gap:10px; padding:2px 0 6px; }
+.hsl-dot { width:22px; height:22px; border-radius:50%; border:2px solid transparent; padding:0; }
+.hsl-dot.active { border-color:#fff; box-shadow:0 0 0 2px rgba(0,0,0,.6) inset; transform:scale(1.12); }
+input[type=range].hue-track { border-radius:6px; height:6px; }
+.cg-wheel { position:relative; width:112px; height:112px; margin:4px auto 0; touch-action:none; }
+.cg-wheel canvas { width:100%; height:100%; border-radius:50%; display:block; }
+.cg-dot { position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 4px rgba(0,0,0,.8); pointer-events:none; }
+.cg-info { text-align:center; font-size:12px; opacity:.75; margin-bottom:4px; }

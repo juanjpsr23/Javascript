@@ -167,6 +167,15 @@
     const E = (x) => enc[Math.min(4095, Math.max(0, x * 4095)) | 0];
     let seed = 2463534242; const rnd = () => { seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5; return (seed >>> 0) / 4294967296; };
     const gK = grain * 0.1, skinH = 0.95;
+    // Mezclador HSL: 8 bandas (rojo, naranja, amarillo, verde, aguamarina, azul, morado, magenta)
+    const BANDS = [29, 53, 110, 143, -165, -96, -66, -32].map((d) => d * Math.PI / 180);
+    const hH = [], hS = [], hL = []; for (let j = 0; j < 8; j++) { hH.push((P["hsl_h" + j] || 0) / 100 * Math.PI / 6); hS.push((P["hsl_s" + j] || 0) / 100); hL.push((P["hsl_l" + j] || 0) / 100 * 0.15); }
+    const hslOn = hH.some((x) => x) || hS.some((x) => x) || hL.some((x) => x);
+    // Gradación de color: sombras, medios, luces, global → desplazamiento en OkLab
+    const CG = ["s", "m", "h", "g"].map((z, q) => { const sa = (P["cg_" + z + "_sat"] || 0) / 100 * 0.08 * (q === 3 ? 0.45 : 1), hu = (P["cg_" + z + "_hue"] || 0) * Math.PI / 180;
+      return [sa * Math.cos(hu), sa * Math.sin(hu), (P["cg_" + z + "_lum"] || 0) / 100 * 0.1]; });
+    const cgOn = CG.some((c) => c[0] || c[1] || c[2]), cgM = 0.5 - (P.cg_bal || 0) / 100 * 0.25, cgW = 0.15 + (P.cg_blend ?? 50) / 100 * 0.5;
+    const okOn = vib || sat || hslOn || cgOn;
     for (let y = 0, p = 0; y < h; y++) for (let x = 0; x < w; x++, p++) {
       const l1 = LL[p]; let d = 0;
       if (base) {
@@ -182,15 +191,28 @@
       let m = Math.pow(2, L2 - l1), r = R[p] * m, g = G[p] * m, b = B[p] * m;
       const Y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       if (Y > 0.75) { const k = (0.75 + 0.25 * (1 - Math.exp(-(Y - 0.75) / 0.25))) / Y; r *= k; g *= k; b *= k; }
-      // Intensidad y Saturación en OkLCh
-      if (vib || sat) {
-        const o = toOk(Math.max(r, 0), Math.max(g, 0), Math.max(b, 0)); let C = Math.hypot(o[1], o[2]);
-        if (C > 1e-5) {
-          let k = Math.max(1 + sat, 0);
-          if (vib) { const low = 1 - Math.min(C / 0.22, 1), hue = Math.atan2(o[2], o[1]); let dh = hue - skinH;
-            const skin = vib > 0 ? 1 - 0.6 * Math.exp(-((dh / 0.35) ** 2)) : 1; k *= Math.max(1 + vib * low * low * skin * 1.2, 0); }
-          [r, g, b] = fromOk(o[0], o[1] * k, o[2] * k);
+      // Color en OkLab/OkLCh: HSL → Intensidad → Saturación → Gradación (ruedas)
+      if (okOn) {
+        const o = toOk(Math.max(r, 0), Math.max(g, 0), Math.max(b, 0)); let L = o[0], C = Math.hypot(o[1], o[2]), hue = Math.atan2(o[2], o[1]);
+        if (hslOn && C > 1e-5) {
+          // peso entre las dos bandas vecinas con medio coseno
+          let k = 7; for (let j = 0; j < 8; j++) { const a0 = BANDS[j], a1 = BANDS[(j + 1) % 8]; let span = a1 - a0; if (span <= 0) span += 2 * Math.PI;
+            let dd = hue - a0; while (dd < 0) dd += 2 * Math.PI; if (dd < span) { k = j; const sw = 0.5 - 0.5 * Math.cos(Math.PI * dd / span), k2 = (j + 1) % 8;
+              const dh = hH[j] * (1 - sw) + hH[k2] * sw, ds = hS[j] * (1 - sw) + hS[k2] * sw, dl = hL[j] * (1 - sw) + hL[k2] * sw, cw = Math.min(C / 0.12, 1);
+              hue += dh * cw; C *= Math.max(1 + ds, 0); L += dl * cw * Math.sqrt(Math.max(L, 0.05)); break; } }
         }
+        if (C > 1e-5 && (vib || sat)) {
+          let k = Math.max(1 + sat, 0);
+          if (vib) { const low = 1 - Math.min(C / 0.22, 1), dh = hue - skinH;
+            const skin = vib > 0 ? 1 - 0.6 * Math.exp(-((dh / 0.35) ** 2)) : 1; k *= Math.max(1 + vib * low * low * skin * 1.2, 0); }
+          C *= k;
+        }
+        let A = C * Math.cos(hue), Bb = C * Math.sin(hue);
+        if (cgOn) {
+          const ws = 1 - sstep(cgM - cgW, cgM + cgW * 0.25, L), wh = sstep(cgM - cgW * 0.25, cgM + cgW, L), wm = Math.max(1 - ws - wh, 0), W = [ws, wm, wh, 1];
+          for (let q = 0; q < 4; q++) if (W[q]) { A += CG[q][0] * W[q]; Bb += CG[q][1] * W[q]; L += CG[q][2] * W[q]; }
+        }
+        [r, g, b] = fromOk(L, A, Bb);
       }
       if (vig) {
         const u = (x - w / 2) / (w / 2), q = (y - h / 2) / (h / 2), dist = Math.sqrt((u * u + q * q) / 2), tv = sstep(0.35, 1.05, dist);

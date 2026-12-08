@@ -411,8 +411,12 @@
       ["vibrance", "Intensidad", "◍", -100, 100, 1], ["saturation", "Saturación", "◉", -100, 100, 1], ["bw", "Blanco y negro", "◑", 0, 100, 1]]],
     ["Efectos", [["texture", "Textura", "▦", -100, 100, 1], ["clarity", "Claridad", "◇", -100, 100, 1],
       ["grain", "Grano", "⁘", 0, 100, 1], ["vignette", "Viñeta", "◎", -100, 100, 1]]],
+    ["HSL", []],
+    ["Gradación", []],
     ["Curva", [["curve", "Curva", "∿", 0, 1, 1]]],
   ];
+  const HSL_BANDS = [["Rojo", "#e5383b"], ["Naranja", "#f28c28"], ["Amarillo", "#f2d024"], ["Verde", "#3fbf4a"], ["Aguamarina", "#2ec4c4"], ["Azul", "#3a5bd9"], ["Morado", "#8e44d9"], ["Magenta", "#d93ab5"]];
+  let hslBand = 0, cgZone = "s";
   // ajustes del usuario → parámetros para Lightroom.adjust (fórmulas estilo LightCraft)
   function adjToLR() {
     const a = state.adj;
@@ -425,7 +429,73 @@
   const adjDef = () => ADJ.flatMap((g) => g[1]).find((d) => d[0] === adjKey);
   const fmt = (x, step) => (x > 0 ? "+" : "") + (step < 1 ? x.toFixed(2) : Math.round(x));
   // Ajustes al estilo de lista: categorías abajo (Luz, Color, Efectos, Curva) y todas sus barras apiladas encima
-  const GICON = { Luz: "☀", Color: "🌡︎", Efectos: "▦", Curva: "∿" };
+  const GICON = { Luz: "☀", Color: "🌡︎", Efectos: "▦", HSL: "◒", Gradación: "◎", Curva: "∿" };
+  const groupChanged = (title, items) => title === "Curva" ? !!state.curve
+    : title === "HSL" ? Object.keys(state.adj).some((k) => k.startsWith("hsl_") && state.adj[k])
+    : title === "Gradación" ? Object.keys(state.adj).some((k) => /^cg_[smhg]_/.test(k) && state.adj[k])
+    : items.some(([k]) => state.adj[k]);
+  // fila de slider reutilizable
+  function adjRow(list, key, label, min, max, step, def = 0, track) {
+    const row = document.createElement("div"); row.className = "adj-row";
+    const v = state.adj[key] ?? def;
+    row.innerHTML = `<div class="adj-head"><span>${label}</span><b>${v ? fmt(v, step) : "0"}</b></div><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${label}">`;
+    const r = row.querySelector("input"), out = row.querySelector("b");
+    r.oninput = () => { remember(); state.adj[key] = +r.value; out.textContent = +r.value ? fmt(+r.value, step) : "0"; fill(r);
+      clearTimeout(adjT); adjT = setTimeout(updatePreview, 120); };
+    r.ondblclick = () => { remember(); state.adj[key] = def; renderAdj(); updatePreview(); };
+    row.querySelector(".adj-head").ondblclick = r.ondblclick;
+    list.appendChild(row); fill(r);
+    return r;
+  }
+  function renderHSL(list) {
+    const dots = document.createElement("div"); dots.className = "hsl-dots";
+    HSL_BANDS.forEach(([n, c], j) => { const d = document.createElement("button"); d.type = "button"; d.className = "hsl-dot" + (j === hslBand ? " active" : "");
+      d.style.background = c; d.setAttribute("aria-label", n); d.title = n; d.onclick = () => { hslBand = j; renderAdj(); }; dots.appendChild(d); });
+    list.appendChild(dots);
+    const [n, c] = HSL_BANDS[hslBand], prev = HSL_BANDS[(hslBand + 7) % 8][1], next = HSL_BANDS[(hslBand + 1) % 8][1];
+    adjRow(list, "hsl_h" + hslBand, "Tono · " + n, -100, 100, 1, 0, `linear-gradient(90deg, ${prev}, ${c}, ${next})`);
+    adjRow(list, "hsl_s" + hslBand, "Saturación", -100, 100, 1, 0, `linear-gradient(90deg, #888, ${c})`);
+    adjRow(list, "hsl_l" + hslBand, "Luminancia", -100, 100, 1, 0, `linear-gradient(90deg, #111, ${c}, #fff)`);
+  }
+  // color OkLab de la rueda (mismo espacio que el motor)
+  function okToCss(L, a, b) {
+    const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3, m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3, s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+    const lin = [4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s, -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s];
+    return lin.map((v) => { v = Math.min(1, Math.max(0, v)); return Math.round(255 * (v <= 0.0031308 ? 12.92 * v : 1.055 * v ** (1 / 2.4) - 0.055)); });
+  }
+  function renderGrading(list) {
+    const tabs = document.createElement("div"); tabs.className = "tabs center";
+    [["s", "Sombras"], ["m", "Medios"], ["h", "Luces"], ["g", "Global"]].forEach(([z, t]) => { const b = document.createElement("button"); b.type = "button";
+      b.className = "tab" + (z === cgZone ? " active" : ""); b.textContent = t; b.onclick = () => { cgZone = z; renderAdj(); }; tabs.appendChild(b); });
+    list.appendChild(tabs);
+    const wrap = document.createElement("div"); wrap.className = "cg-wheel";
+    const S = 300, cv = document.createElement("canvas"); cv.width = cv.height = S; wrap.appendChild(cv);
+    const dot = document.createElement("div"); dot.className = "cg-dot"; wrap.appendChild(dot);
+    const g = cv.getContext("2d"), id = g.createImageData(S, S);
+    for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+      const u = (x - S / 2) / (S / 2), v = -(y - S / 2) / (S / 2), rr = Math.hypot(u, v), i = (y * S + x) * 4;
+      if (rr > 1) continue;
+      const [R, G, B] = okToCss(0.72, u * 0.16, v * 0.16); id.data[i] = R; id.data[i + 1] = G; id.data[i + 2] = B; id.data[i + 3] = 255;
+    }
+    g.putImageData(id, 0, 0);
+    const kH = "cg_" + cgZone + "_hue", kS = "cg_" + cgZone + "_sat";
+    const place = () => { const hu = (state.adj[kH] || 0) * Math.PI / 180, sa = (state.adj[kS] || 0) / 100; dot.style.left = 50 + 50 * sa * Math.cos(hu) + "%"; dot.style.top = 50 - 50 * sa * Math.sin(hu) + "%"; };
+    place();
+    const set = (e) => { const r = cv.getBoundingClientRect(), u = (e.clientX - r.left) / r.width * 2 - 1, v = -((e.clientY - r.top) / r.height * 2 - 1);
+      state.adj[kH] = Math.round(((Math.atan2(v, u) * 180 / Math.PI) + 360) % 360); state.adj[kS] = Math.round(Math.min(1, Math.hypot(u, v)) * 100);
+      if (state.adj[kS] < 3) state.adj[kS] = 0; place(); info.textContent = `Tono ${state.adj[kH]}° · Saturación ${state.adj[kS]}`;
+      clearTimeout(adjT); adjT = setTimeout(updatePreview, 90); };
+    let drag = false;
+    wrap.onpointerdown = (e) => { drag = true; remember(); wrap.setPointerCapture(e.pointerId); set(e); e.preventDefault(); };
+    wrap.onpointermove = (e) => drag && set(e);
+    wrap.onpointerup = wrap.onpointercancel = () => { drag = false; renderAdjChipsOnly(); };
+    wrap.ondblclick = () => { remember(); state.adj[kH] = 0; state.adj[kS] = 0; renderAdj(); updatePreview(); };
+    list.appendChild(wrap);
+    const info = document.createElement("div"); info.className = "cg-info"; info.textContent = `Tono ${state.adj[kH] || 0}° · Saturación ${state.adj[kS] || 0}`; list.appendChild(info);
+    adjRow(list, "cg_" + cgZone + "_lum", "Luminancia", -100, 100, 1);
+    if (cgZone !== "g") { adjRow(list, "cg_blend", "Fusión", 0, 100, 1, 50); adjRow(list, "cg_bal", "Equilibrio", -100, 100, 1); }
+  }
+  function renderAdjChipsOnly() { [...$("adjChips").children].forEach((c, gi) => c.classList.toggle("changed", groupChanged(ADJ[gi][0], ADJ[gi][1]))); }
   let adjT;
   function setCurveMode(on) {
     document.body.classList.toggle("curving", on); $("curveBox").hidden = !on;
@@ -435,24 +505,17 @@
     const cats = $("adjChips"); cats.innerHTML = "";
     ADJ.forEach(([title, items], gi) => {
       const c = document.createElement("button"); c.type = "button";
-      const changed = title === "Curva" ? !!state.curve : items.some(([k]) => state.adj[k]);
+      const changed = groupChanged(title, items);
       c.className = "chip" + (gi === adjGroup ? " active" : "") + (changed ? " changed" : "");
       c.innerHTML = `<span>${GICON[title] || "•"}</span>${title}`;
       c.onclick = () => { if (title === "Curva") { setCurveMode(true); return; } adjGroup = gi; renderAdj(); };
       cats.appendChild(c);
     });
     const list = $("adjList"); list.innerHTML = "";
-    ADJ[adjGroup][1].forEach(([key, label, , min, max, step]) => {
-      const row = document.createElement("div"); row.className = "adj-row";
-      const v = state.adj[key] || 0;
-      row.innerHTML = `<div class="adj-head"><span>${label}</span><b>${v ? fmt(v, step) : "0"}</b></div><input type="range" min="${min}" max="${max}" step="${step}" value="${v}" aria-label="${label}">`;
-      const r = row.querySelector("input"), out = row.querySelector("b");
-      r.oninput = () => { remember(); state.adj[key] = +r.value; out.textContent = +r.value ? fmt(+r.value, step) : "0"; fill(r);
-        clearTimeout(adjT); adjT = setTimeout(updatePreview, 120); };
-      r.ondblclick = () => { remember(); state.adj[key] = 0; renderAdj(); updatePreview(); };
-      row.querySelector(".adj-head").ondblclick = r.ondblclick;
-      list.appendChild(row); fill(r);
-    });
+    const gt = ADJ[adjGroup][0];
+    if (gt === "HSL") return renderHSL(list);
+    if (gt === "Gradación") return renderGrading(list);
+    ADJ[adjGroup][1].forEach(([key, label, , min, max, step]) => adjRow(list, key, label, min, max, step));
   }
   document.body.appendChild($("curveBox"));   // la curva se dibuja encima de la foto, fuera del panel
   $("curveDone").onclick = () => { setCurveMode(false); renderAdj(); };
