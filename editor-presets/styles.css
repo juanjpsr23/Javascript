@@ -397,7 +397,8 @@ body.erasing .dock, body.erasing .dock * { pointer-events:none; }
 .hsl-dot { width:22px; height:22px; border-radius:50%; border:2px solid transparent; padding:0; }
 .hsl-dot.active { border-color:#fff; box-shadow:0 0 0 2px rgba(0,0,0,.6) inset; transform:scale(1.12); }
 input[type=range].hue-track { border-radius:6px; height:6px; }
-.cg-wheel { position:relative; width:112px; height:112px; margin:4px auto 0; touch-action:none; }
+.cg-wheel { position:relative; width:144px; height:144px; margin:2px auto 0; padding:16px; box-sizing:border-box; touch-action:none; }
 .cg-wheel canvas { width:100%; height:100%; border-radius:50%; display:block; }
 .cg-dot { position:absolute; width:18px; height:18px; margin:-9px 0 0 -9px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 4px rgba(0,0,0,.8); pointer-events:none; }
 .cg-info { text-align:center; font-size:12px; opacity:.75; margin-bottom:4px; }
+.cg-knob { position:absolute; width:16px; height:16px; margin:-8px 0 0 -8px; border-radius:50%; border:2px solid #fff; box-shadow:0 0 4px rgba(0,0,0,.8); pointer-events:none; }

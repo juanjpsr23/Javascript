@@ -471,6 +471,7 @@
     const wrap = document.createElement("div"); wrap.className = "cg-wheel";
     const S = 300, cv = document.createElement("canvas"); cv.width = cv.height = S; wrap.appendChild(cv);
     const dot = document.createElement("div"); dot.className = "cg-dot"; wrap.appendChild(dot);
+    const knob = document.createElement("div"); knob.className = "cg-knob"; wrap.appendChild(knob);   // tirador exterior: cambia solo el tono
     const g = cv.getContext("2d"), id = g.createImageData(S, S);
     for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
       const u = (x - S / 2) / (S / 2), v = -(y - S / 2) / (S / 2), rr = Math.hypot(u, v), i = (y * S + x) * 4;
@@ -479,14 +480,19 @@
     }
     g.putImageData(id, 0, 0);
     const kH = "cg_" + cgZone + "_hue", kS = "cg_" + cgZone + "_sat";
-    const place = () => { const hu = (state.adj[kH] || 0) * Math.PI / 180, sa = (state.adj[kS] || 0) / 100; dot.style.left = 50 + 50 * sa * Math.cos(hu) + "%"; dot.style.top = 50 - 50 * sa * Math.sin(hu) + "%"; };
+    const place = () => { const hu = (state.adj[kH] || 0) * Math.PI / 180, sa = (state.adj[kS] || 0) / 100;
+      dot.style.left = 72 + 56 * sa * Math.cos(hu) + "px"; dot.style.top = 72 - 56 * sa * Math.sin(hu) + "px";
+      knob.style.left = 72 + 66 * Math.cos(hu) + "px"; knob.style.top = 72 - 66 * Math.sin(hu) + "px";
+      const [R, G, B] = okToCss(0.72, 0.16 * Math.cos(hu), 0.16 * Math.sin(hu)); knob.style.background = `rgb(${R},${G},${B})`; };
     place();
-    const set = (e) => { const r = cv.getBoundingClientRect(), u = (e.clientX - r.left) / r.width * 2 - 1, v = -((e.clientY - r.top) / r.height * 2 - 1);
-      state.adj[kH] = Math.round(((Math.atan2(v, u) * 180 / Math.PI) + 360) % 360); state.adj[kS] = Math.round(Math.min(1, Math.hypot(u, v)) * 100);
-      if (state.adj[kS] < 3) state.adj[kS] = 0; place(); info.textContent = `Tono ${state.adj[kH]}° · Saturación ${state.adj[kS]}`;
+    let hueOnly = false;
+    const uv = (e) => { const r = cv.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 2 - 1, -((e.clientY - r.top) / r.height * 2 - 1)]; };
+    const set = (e) => { const [u, v] = uv(e);
+      state.adj[kH] = Math.round(((Math.atan2(v, u) * 180 / Math.PI) + 360) % 360);
+      if (!hueOnly) { state.adj[kS] = Math.round(Math.min(1, Math.hypot(u, v)) * 100); if (state.adj[kS] < 3) state.adj[kS] = 0; } place(); info.textContent = `Tono ${state.adj[kH]}° · Saturación ${state.adj[kS]}`;
       clearTimeout(adjT); adjT = setTimeout(updatePreview, 90); };
     let drag = false;
-    wrap.onpointerdown = (e) => { drag = true; remember(); wrap.setPointerCapture(e.pointerId); set(e); e.preventDefault(); };
+    wrap.onpointerdown = (e) => { const [u, v] = uv(e); hueOnly = Math.hypot(u, v) > 1.02; drag = true; remember(); wrap.setPointerCapture(e.pointerId); set(e); e.preventDefault(); };
     wrap.onpointermove = (e) => drag && set(e);
     wrap.onpointerup = wrap.onpointercancel = () => { drag = false; renderAdjChipsOnly(); };
     wrap.ondblclick = () => { remember(); state.adj[kH] = 0; state.adj[kS] = 0; renderAdj(); updatePreview(); };
