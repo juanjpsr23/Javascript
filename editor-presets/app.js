@@ -265,6 +265,7 @@
       const label = document.createElement("span"); label.textContent = preset ? preset.name : "Original";
       btn.append(c, label);
       btn.onclick = () => {
+        if (preset && preset.look) { remember(); applyLook(preset.look); list.querySelectorAll(".preset").forEach((b) => b.classList.toggle("active", b === btn)); syncControls(); updatePreview(); return; }
         if (state.preset === preset) return;
         remember(); state.preset = preset;
         list.querySelectorAll(".preset").forEach((b) => b.classList.toggle("active", b === btn));
@@ -272,7 +273,8 @@
       };
       list.appendChild(btn);
       drawSquare(state.img, THUMB, c);
-      if (preset) renderInto(c, preset, 1).catch((err) => { label.textContent += " ⚠"; console.error(err); });
+      const rp = preset && preset.look ? window.PRESETS.find((x) => x.id === preset.look.p) : preset;
+      if (rp) renderInto(c, rp, preset.look ? preset.look.i ?? 1 : 1).catch((err) => { label.textContent += " ⚠"; console.error(err); });
     });
     // Mis presets (guardados en este teléfono)
     const mine = myPresets();
@@ -377,11 +379,21 @@
   function lookMenu(open) {
     const m = $("lookMenu"); m.hidden = !open; if (!open) return;
     $("lmPaste").disabled = !clip;
+    $("lmPublish").hidden = !(window.canPublishPresets && window.canPublishPresets());
   }
   $("lookBtn").onclick = (e) => { e.stopPropagation(); lookMenu($("lookMenu").hidden); };
   document.addEventListener("click", (e) => { if (!$("lookMenu").hidden && !$("lookMenu").contains(e.target)) lookMenu(false); });
   $("lmCopy").onclick = () => { clip = lookNow(); lookMenu(false); flash("Ajustes copiados: abre otra foto y toca Pegar"); };
   $("lmPaste").onclick = async () => { if (!clip) return; remember(); applyLook(clip); lookMenu(false); syncControls(); buildPresetList(); await updatePreview(); flash("Ajustes pegados"); };
+  $("lmPublish").onclick = async () => {
+    lookMenu(false);
+    if (!window.publishPresetToApp) return;
+    const name = (prompt("Nombre del preset para todos los usuarios:", "") || "").trim(); if (!name) return;
+    const category = (prompt("Categoría (opcional):", "") || "").trim();
+    try { flash("Publicando en la app…"); await window.publishPresetToApp({ id: "app_" + Date.now(), name, ...(category ? { category } : {}), look: lookNow() });
+      buildPresetList(); flash(`"${name}" publicado: todos lo verán en 1–2 minutos`); }
+    catch (e) { alert("No se pudo publicar: " + e.message); }
+  };
   $("lmSave").onclick = () => {
     lookMenu(false);
     const name = (prompt("Nombre de tu preset:", "Mi preset " + (myPresets().length + 1)) || "").trim(); if (!name) return;

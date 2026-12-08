@@ -250,6 +250,15 @@
     if (!res.ok) await fail(res);
   }
 
+  // Publicar un preset creado en el editor (ajustes + efectos) para todos los usuarios
+  window.publishPresetToApp = async (entry) => {
+    let token = ""; try { token = localStorage.getItem(TOKEN_KEY) || ""; } catch (_) {}
+    if (!token) throw new Error("Abre la app con #admin y guarda tu clave de GitHub una vez.");
+    window.PRESETS.push(entry);
+    try { await saveToGitHub(token, buildFile()); } catch (e) { window.PRESETS.pop(); throw e; }
+  };
+  window.canPublishPresets = () => { try { return !!localStorage.getItem(TOKEN_KEY); } catch (_) { return false; } };
+
   // Se activa al cargar con #admin, o si escribes #admin con la página ya abierta
   window.addEventListener("hashchange", () => window.EditorApp && init());
   if (window.EditorApp) init(); else window.addEventListener("editor-ready", init, { once: true });

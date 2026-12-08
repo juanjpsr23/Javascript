@@ -6,7 +6,7 @@
 window.PRESETS = [
   {
     "id": "preset-01",
-    "name": "BASKETBALL",
+    "name": "Basketball",
     "lr": {
       "Temperature": 4100,
       "Tint": 25,
@@ -98,77 +98,151 @@ window.PRESETS = [
   },
   {
     "id": "preset-02",
-    "name": "GOLDEN HOUR",
+    "name": "Golden Hour",
     "lr": {
-      "Temperature": 5700, "Tint": 6,
-      "Exposure2012": 0.45, "Contrast2012": 12,
-      "Highlights2012": -35, "Shadows2012": 30,
-      "Whites2012": 5, "Blacks2012": -8,
-      "Texture": 10, "Clarity2012": 8, "Dehaze": 4,
-      "Vibrance": 20, "Saturation": 6,
-      "HSLHue": [0, 6, 10, -12, 0, 0, 0, 0],
-      "HSLSaturation": [0, 8, -5, 10, 0, 0, 0, 0],
-      "HSLLuminance": [6, 10, 6, 8, 0, 0, 0, 0],
+      "Temperature": 5700,
+      "Tint": 6,
+      "Exposure2012": 0.45,
+      "Contrast2012": 12,
+      "Highlights2012": -35,
+      "Shadows2012": 30,
+      "Whites2012": 5,
+      "Blacks2012": -8,
+      "Texture": 10,
+      "Clarity2012": 8,
+      "Dehaze": 4,
+      "Vibrance": 20,
+      "Saturation": 6,
+      "HSLHue": [
+        0,
+        6,
+        10,
+        -12,
+        0,
+        0,
+        0,
+        0
+      ],
+      "HSLSaturation": [
+        0,
+        8,
+        -5,
+        10,
+        0,
+        0,
+        0,
+        0
+      ],
+      "HSLLuminance": [
+        6,
+        10,
+        6,
+        8,
+        0,
+        0,
+        0,
+        0
+      ],
       "WhiteBalance": "Custom"
     }
   },
   {
     "id": "preset-03",
-    "name": "STAGE",
+    "name": "Stage",
     "lr": {
-      "Temperature": 5900, "Tint": 8,
-      "Exposure2012": 0.1, "Contrast2012": 22,
-      "Highlights2012": -20, "Shadows2012": 10,
-      "Whites2012": 10, "Blacks2012": 18,
-      "Clarity2012": 12, "Dehaze": -8,
-      "Vibrance": 10, "Saturation": -12,
-      "SplitToningShadowHue": 200, "SplitToningShadowSaturation": 35,
-      "SplitToningHighlightHue": 35, "SplitToningHighlightSaturation": 45,
+      "Temperature": 5900,
+      "Tint": 8,
+      "Exposure2012": 0.1,
+      "Contrast2012": 22,
+      "Highlights2012": -20,
+      "Shadows2012": 10,
+      "Whites2012": 10,
+      "Blacks2012": 18,
+      "Clarity2012": 12,
+      "Dehaze": -8,
+      "Vibrance": 10,
+      "Saturation": -12,
+      "SplitToningShadowHue": 200,
+      "SplitToningShadowSaturation": 35,
+      "SplitToningHighlightHue": 35,
+      "SplitToningHighlightSaturation": 45,
       "SplitToningBalance": 10,
-      "HSLSaturation": [0, 10, -10, -30, -20, 0, 0, 0],
-      "GrainAmount": 18, "GrainSize": 25,
-      "PostCropVignetteAmount": -20, "PostCropVignetteMidpoint": 45, "PostCropVignetteFeather": 60,
+      "HSLSaturation": [
+        0,
+        10,
+        -10,
+        -30,
+        -20,
+        0,
+        0,
+        0
+      ],
+      "GrainAmount": 18,
+      "GrainSize": 25,
+      "PostCropVignetteAmount": -20,
+      "PostCropVignetteMidpoint": 45,
+      "PostCropVignetteFeather": 60,
       "WhiteBalance": "Custom"
     }
   },
   {
     "id": "preset-04",
-    "name": "FILM NOCHE",
+    "name": "Film Noche",
     "lr": {
-      "Temperature": 4900, "Tint": 4,
-      "Exposure2012": 0.05, "Contrast2012": 30,
-      "Highlights2012": -30, "Shadows2012": -15,
-      "Whites2012": 15, "Blacks2012": -10,
-      "Texture": 0, "Clarity2012": 0, "Dehaze": 10,
-      "Vibrance": 15, "Saturation": -5,
-      "ToneCurve": [[0, 14], [50, 34], [128, 128], [200, 214], [255, 246]],
-      "SplitToningShadowHue": 215, "SplitToningShadowSaturation": 25,
-      "SplitToningHighlightHue": 40, "SplitToningHighlightSaturation": 15,
-      "HSLSaturation": [10, 5, -15, -10, 0, 10, 0, 0],
-      "GrainAmount": 55, "GrainSize": 40,
-      "PostCropVignetteAmount": -25, "PostCropVignetteMidpoint": 40, "PostCropVignetteFeather": 70,
-      "WhiteBalance": "Custom"
-    }
-  },
-  {
-    "id": "preset-05",
-    "name": "AZUL NOCHE",
-    "lr": {
-      "Temperature": 3500, "Tint": -10,
-      "Exposure2012": 0.1, "Contrast2012": 28,
-      "Highlights2012": 5, "Shadows2012": -10,
-      "Whites2012": 35, "Blacks2012": -5,
-      "Dehaze": -12, "Vibrance": 10, "Saturation": -10,
-      "ToneCurve": [[0, 16], [60, 38], [128, 124], [200, 218], [255, 252]],
-      "ToneCurveBlue": [[0, 34], [128, 146], [255, 255]],
-      "ToneCurveRed": [[0, 6], [128, 112], [255, 245]],
-      "ToneCurveGreen": [[0, 12], [128, 130], [255, 252]],
-      "SplitToningShadowHue": 200, "SplitToningShadowSaturation": 70,
-      "SplitToningHighlightHue": 198, "SplitToningHighlightSaturation": 35,
-      "HSLSaturation": [-15, -30, -50, -30, 20, 30, 0, 0],
-      "HSLLuminance": [0, 0, -10, 0, 15, 15, 0, 0],
-      "GrainAmount": 55, "GrainSize": 40,
-      "PostCropVignetteAmount": -25, "PostCropVignetteMidpoint": 40, "PostCropVignetteFeather": 70,
+      "Temperature": 4900,
+      "Tint": 4,
+      "Exposure2012": 0.05,
+      "Contrast2012": 30,
+      "Highlights2012": -30,
+      "Shadows2012": -15,
+      "Whites2012": 15,
+      "Blacks2012": -10,
+      "Texture": 0,
+      "Clarity2012": 0,
+      "Dehaze": 10,
+      "Vibrance": 15,
+      "Saturation": -5,
+      "ToneCurve": [
+        [
+          0,
+          14
+        ],
+        [
+          50,
+          34
+        ],
+        [
+          128,
+          128
+        ],
+        [
+          200,
+          214
+        ],
+        [
+          255,
+          246
+        ]
+      ],
+      "SplitToningShadowHue": 215,
+      "SplitToningShadowSaturation": 25,
+      "SplitToningHighlightHue": 40,
+      "SplitToningHighlightSaturation": 15,
+      "HSLSaturation": [
+        10,
+        5,
+        -15,
+        -10,
+        0,
+        10,
+        0,
+        0
+      ],
+      "GrainAmount": 55,
+      "GrainSize": 40,
+      "PostCropVignetteAmount": -25,
+      "PostCropVignetteMidpoint": 40,
+      "PostCropVignetteFeather": 70,
       "WhiteBalance": "Custom"
     }
   }
