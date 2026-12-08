@@ -172,7 +172,7 @@
   dz.ondragover = (e) => { e.preventDefault(); dz.classList.add("over"); };
   dz.ondragleave = () => dz.classList.remove("over");
   dz.ondrop = (e) => { e.preventDefault(); dz.classList.remove("over"); if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); };
-  fileInput.onchange = () => fileInput.files[0] && loadFile(fileInput.files[0]);
+  fileInput.onchange = () => fileInput.files.length && openFromRoll([...fileInput.files], 0);
   $("newBtn").onclick = () => { $("editor").hidden = true; dz.hidden = false; };
 
   async function loadFile(file) {
@@ -272,6 +272,21 @@
       drawSquare(state.img, THUMB, c);
       if (preset) renderInto(c, preset, 1).catch((err) => { label.textContent += " ⚠"; console.error(err); });
     });
+    // Mis presets (guardados en este teléfono)
+    const mine = myPresets();
+    if (mine.length && !tabs.querySelector('[data-mine]')) {
+      const t = document.createElement("button"); t.type = "button"; t.className = "tab"; t.textContent = "Mis presets"; t.dataset.mine = "1"; tabs.hidden = false;
+      t.onclick = () => { tabs.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t)); list.querySelectorAll(".preset").forEach((b) => (b.hidden = b.dataset.cat !== "Mis presets")); };
+      tabs.insertBefore(t, tabs.children[1] || null);
+    }
+    mine.forEach((mp) => {
+      const btn = document.createElement("button"); btn.type = "button"; btn.dataset.cat = "Mis presets"; btn.className = "preset mine";
+      const c = document.createElement("canvas"), label = document.createElement("span"); label.textContent = "★ " + mp.name; btn.append(c, label);
+      btn.onclick = async () => { remember(); applyLook(mp.look); list.querySelectorAll(".preset").forEach((b) => b.classList.toggle("active", b === btn)); syncControls(); await updatePreview(); };
+      let pt; btn.oncontextmenu = (e) => { e.preventDefault(); if (confirm(`¿Borrar el preset "${mp.name}"?`)) { localStorage.setItem(MY_KEY, JSON.stringify(myPresets().filter((x) => x.id !== mp.id))); buildPresetList(); } };
+      list.appendChild(btn); drawSquare(state.img, THUMB, c);
+      const base = window.PRESETS.find((p) => p.id === mp.look.p); if (base) renderInto(c, base, mp.look.i ?? 1).catch(() => {});
+    });
   }
 
   let renderToken = 0;
@@ -308,14 +323,59 @@
   $("undoBtn").onclick = async () => {
     const s = history.pop(); if (!s) return;
     const o = JSON.parse(s);
-    state.preset = window.PRESETS.find((p) => p.id === o.p) || null;
-    state.intensity = o.i; state.adj = o.a; state.glow = o.g; state.radial = o.r; state.fx2 = o.x || {}; state.curve = o.k || null;
+    applyLook(o);
     const cropChanged = JSON.stringify(state.crop) !== JSON.stringify(o.c);
     state.crop = o.c; lastSnap = null;
     $("undoBtn").disabled = !history.length;
     syncControls();
     if (cropChanged) state.previewBase = drawScaled(state.img, PREVIEW_MAX, $("originalCanvas"), state.crop);
     await updatePreview();
+  };
+
+  // aplica un "look" (preset + ajustes + efectos) guardado como objeto
+  function applyLook(o) {
+    state.preset = window.PRESETS.find((p) => p.id === o.p) || null;
+    state.intensity = o.i ?? 1; state.adj = JSON.parse(JSON.stringify(o.a || {}));
+    state.glow = JSON.parse(JSON.stringify(o.g || { on: false, amount: 80, mode: "normal", warmth: -25 }));
+    state.radial = JSON.parse(JSON.stringify(o.r || { on: false, mode: "echo", amount: 60, size: 40 }));
+    state.fx2 = JSON.parse(JSON.stringify(o.x || {})); state.curve = o.k ? JSON.parse(JSON.stringify(o.k)) : null;
+  }
+  const lookNow = () => { const o = JSON.parse(snapshot()); delete o.c; if (o.x && o.x.stars) delete o.x.stars.ex; return o; };
+
+  // ---- Carrete: pasar a la foto anterior/siguiente deslizando, cada foto guarda su edición ----
+  let roll = [], rollIdx = -1; const rollEdits = new Map();
+  async function openFromRoll(list, i) {
+    if (rollIdx >= 0 && roll[rollIdx]) rollEdits.set(roll[rollIdx], { look: JSON.parse(snapshot()) });
+    roll = list; rollIdx = i;
+    await loadFile(list[i]);
+    const saved = rollEdits.get(list[i]);
+    if (!saved) { applyLook({}); syncControls(); await updatePreview(); }
+    if (saved) { applyLook(saved.look); state.crop = saved.look.c || null; if (state.crop) state.previewBase = drawScaled(state.img, PREVIEW_MAX, $("originalCanvas"), state.crop); syncControls(); buildPresetList(); await updatePreview(); }
+    $("rollPos").textContent = list.length > 1 ? `${i + 1} / ${list.length}` : "";
+  }
+  async function rollStep(d) {
+    const j = rollIdx + d; if (!roll.length || j < 0 || j >= roll.length) { flash(roll.length > 1 ? (d > 0 ? "Es la última foto" : "Es la primera foto") : "Abre varias fotos desde Galería para pasar entre ellas"); return; }
+    frame.classList.add(d > 0 ? "slide-l" : "slide-r"); await new Promise((r) => setTimeout(r, 160)); frame.classList.remove("slide-l", "slide-r");
+    await openFromRoll(roll, j);
+  }
+
+  // ---- Copiar / pegar ajustes y guardar preset propio ----
+  let clip = null;
+  const MY_KEY = "jayp-my-presets";
+  const myPresets = () => { try { return JSON.parse(localStorage.getItem(MY_KEY) || "[]"); } catch (e) { return []; } };
+  function lookMenu(open) {
+    const m = $("lookMenu"); m.hidden = !open; if (!open) return;
+    $("lmPaste").disabled = !clip;
+  }
+  $("lookBtn").onclick = (e) => { e.stopPropagation(); lookMenu($("lookMenu").hidden); };
+  document.addEventListener("click", (e) => { if (!$("lookMenu").hidden && !$("lookMenu").contains(e.target)) lookMenu(false); });
+  $("lmCopy").onclick = () => { clip = lookNow(); lookMenu(false); flash("Ajustes copiados: abre otra foto y toca Pegar"); };
+  $("lmPaste").onclick = async () => { if (!clip) return; remember(); applyLook(clip); lookMenu(false); syncControls(); buildPresetList(); await updatePreview(); flash("Ajustes pegados"); };
+  $("lmSave").onclick = () => {
+    lookMenu(false);
+    const name = (prompt("Nombre de tu preset:", "Mi preset " + (myPresets().length + 1)) || "").trim(); if (!name) return;
+    const list = myPresets(); list.push({ id: "my_" + Date.now(), name, look: lookNow() });
+    localStorage.setItem(MY_KEY, JSON.stringify(list)); buildPresetList(); flash(`Preset "${name}" guardado en Mis presets`);
   };
 
   // ---- Ver original (mantener presionado) ----
@@ -363,6 +423,10 @@
   const up = (e) => {
     pts.delete(e.pointerId); clearTimeout(holdT); showOrig(false);
     if (dragOn) { dragOn = null; pan = null; window.photoDrag && window.photoDrag.end(); return; }
+    if (pts.size === 0 && pan && moved && zoom.s <= 1.001 && !window.photoTap && e.type === "pointerup") {
+      const dx = e.clientX - pan.x, dy = e.clientY - pan.y; pan = null;
+      if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) { rollStep(dx < 0 ? 1 : -1); return; }
+    }
     if (pts.size < 2) pinch = null;
     if (pts.size === 1) { const p = [...pts.values()][0]; pan = { x: p.x, y: p.y, zx: zoom.x, zy: zoom.y }; return; }
     if (pts.size === 0 && !moved && e.type === "pointerup" && window.photoTap) {   // modo "tocar la foto" (p. ej. quitar estrellas)
@@ -709,6 +773,6 @@
   };
 
   // Acceso para el panel de ajustes privado (admin.js)
-  window.EditorApp = { state, loadFile, remember, renderAdj, renderFx: () => renderFx(), fxSelect: (n) => { fxSel = n; renderFx(); }, updatePreview, rebuildPresets: () => state.img && buildPresetList(), openTool };
+  window.EditorApp = { state, loadFile, openFromRoll, remember, renderAdj, renderFx: () => renderFx(), fxSelect: (n) => { fxSel = n; renderFx(); }, updatePreview, rebuildPresets: () => state.img && buildPresetList(), openTool };
   window.dispatchEvent(new Event("editor-ready"));
 })();

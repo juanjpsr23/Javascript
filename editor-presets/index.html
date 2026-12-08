@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=58" />
+  <link rel="stylesheet" href="styles.css?v=59" />
 </head>
 <body>
   <!-- ===== Inicio: galería y creadores ===== -->
@@ -95,8 +95,15 @@
         <button class="ic" id="undoBtn" aria-label="Deshacer" disabled>↶</button>
         <button class="ic" id="holdBtn" aria-label="Mantén presionado para ver el original">◐</button>
       </div>
+      <button class="ic" id="lookBtn" aria-label="Copiar o guardar ajustes">⧉</button>
       <button class="dl" id="downloadBtn">Descargar</button>
+      <div class="look-menu" id="lookMenu" hidden>
+        <button type="button" id="lmCopy">⧉ Copiar ajustes</button>
+        <button type="button" id="lmPaste">⇣ Pegar ajustes</button>
+        <button type="button" id="lmSave">★ Guardar como preset</button>
+      </div>
     </header>
+    <span class="roll-pos" id="rollPos"></span>
     <p class="toast" id="hint">Mantén presionada la foto para ver el original</p>
     <p class="status" id="status" role="status"></p>
 
@@ -246,12 +253,12 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="presets.js?v=58"></script>
-  <script src="raw.js?v=58"></script>
-  <script src="lightroom.js?v=58"></script>
-  <script src="app.js?v=58"></script>
-  <script src="admin.js?v=58"></script>
-  <script src="cameras.js?v=58"></script>
-  <script src="extras.js?v=58"></script>
+  <script src="presets.js?v=59"></script>
+  <script src="raw.js?v=59"></script>
+  <script src="lightroom.js?v=59"></script>
+  <script src="app.js?v=59"></script>
+  <script src="admin.js?v=59"></script>
+  <script src="cameras.js?v=59"></script>
+  <script src="extras.js?v=59"></script>
 </body>
 </html>

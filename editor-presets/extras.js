@@ -75,8 +75,6 @@
     eco: { label: "Eco", amount: 70, extra: { n: 3, dist: 30, ang: 0, fade: 40, blur: 20, mode: "aclarar" } },
     fisheye: { label: "Ojo de pez", amount: 40 },
     halation: { label: "Halación", amount: 60 },
-    split: { label: "Dispersión RGB", amount: 40 },
-    leak: { label: "Fuga de luz", amount: 50 },
     fade: { label: "Mate", amount: 40 },
   };
   function blur(src, w, h, r) {   // desenfoque de caja (3 pasadas)
@@ -504,7 +502,7 @@
       const b = document.createElement("button"); b.type = "button"; b.className = "gal-item";
       if (/^image\/(jpeg|png|webp)$/.test(f.type)) { const im = new Image(); im.src = URL.createObjectURL(f); im.loading = "lazy"; im.alt = ""; b.appendChild(im); }
       else { b.classList.add("raw"); b.innerHTML = `<span>RAW</span><small>${f.name}</small>`; }
-      b.onclick = () => app().loadFile(f);
+      b.onclick = () => app().openFromRoll(gal, gal.indexOf(f));
       grid.prepend(b);
     });
     $("galEmpty").hidden = gal.length > 0;

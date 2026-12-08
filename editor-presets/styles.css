@@ -407,3 +407,14 @@ input[type=range].hue-track { border-radius:6px; height:6px; }
 .hsl-pick .chip.on { color:var(--accent); }
 body.hsl-picking .frame { cursor:ew-resize; }
 .hsl-mark { position:absolute; width:30px; height:30px; margin:-15px 0 0 -15px; border-radius:50%; border:3px solid #fff; box-shadow:0 0 0 1px rgba(0,0,0,.6), 0 2px 8px rgba(0,0,0,.6); pointer-events:none; z-index:5; }
+
+/* copiar/pegar ajustes y guardar preset */
+.topbar { position:relative; }
+.look-menu { position:absolute; right:12px; top:calc(100% + 4px); z-index:300; background:#17171a; border:1px solid #2c2c31; border-radius:14px; padding:6px; display:flex; flex-direction:column; min-width:200px; box-shadow:0 10px 30px rgba(0,0,0,.6); }
+.look-menu button { background:none; border:0; color:#fff; text-align:left; padding:12px 12px; font-size:15px; border-radius:10px; }
+.look-menu button:active { background:#26262b; }
+.look-menu button:disabled { opacity:.35; }
+.roll-pos { position:fixed; top:calc(env(safe-area-inset-top) + 64px); left:50%; transform:translateX(-50%); z-index:30; font-size:12px; color:#fff; background:rgba(0,0,0,.45); padding:2px 10px; border-radius:10px; pointer-events:none; }
+.roll-pos:empty { display:none; }
+.frame.slide-l { transition:transform .16s ease, opacity .16s; transform:translateX(-40px); opacity:.2; }
+.frame.slide-r { transition:transform .16s ease, opacity .16s; transform:translateX(40px); opacity:.2; }
