@@ -62,22 +62,36 @@
       const mid = Math.max(0.02, (target || 0.12)), S = 0.72, lut = new Uint8ClampedArray(65536);
       for (let v = 0; v < 65536; v++) { let x = v / 65535 * gain; if (x > 0) x = mid * Math.pow(x / mid, 1.18); if (x > S) x = S + (1 - S) * (1 - Math.exp(-(x - S) / (1 - S))); lut[v] = Math.round(enc(Math.min(1, x)) * 255); }
       const sc = 65535 / max;
+      // iPhone/iPad: Safari no permite lienzos de más de ~16,7 MP (una A7 IV tiene 33 MP) → se reduce lo justo
+      const iOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      const LIM = iOS ? 16.5e6 : 64e6, k0 = Math.min(1, Math.sqrt(LIM / n));
+      const W = Math.round(width * k0), H = Math.round(height * k0);
       const canvas = document.createElement("canvas");
-      canvas.width = width; canvas.height = height;
+      canvas.width = W; canvas.height = H;
       const ctx = canvas.getContext("2d");
-      const out = ctx.createImageData(width, height);
-      const px = out.data;
-      for (let i = 0, j = 0, k = 0; i < n; i++, j += C, k += 4) {
-        // el hombro se calcula sobre el canal más alto para no cambiar el color de las luces
+      const out = ctx.createImageData(W, H);
+      const px = out.data, o3 = [0, 0, 0];
+      const pix = (j) => {   // un píxel del sensor → sRGB 8 bits (hombro sobre el canal más alto)
         const r = data[j] * sc, g = (C > 1 ? data[j + 1] : data[j]) * sc, b = (C > 2 ? data[j + 2] : data[j]) * sc;
         const m = Math.max(r, g, b) | 0;
         if (m * gain / 65535 > S && m > 0) { const f = lut[Math.min(65535, m)] / 255, lm = toLinTab[Math.round(f * 255)], kk = lm / (m * gain / 65535);
-          px[k] = Math.round(enc(Math.min(1, r * gain / 65535 * kk)) * 255); px[k + 1] = Math.round(enc(Math.min(1, g * gain / 65535 * kk)) * 255); px[k + 2] = Math.round(enc(Math.min(1, b * gain / 65535 * kk)) * 255); }
-        else { px[k] = lut[r | 0]; px[k + 1] = lut[g | 0]; px[k + 2] = lut[b | 0]; }
-        px[k + 3] = 255;
+          o3[0] = enc(Math.min(1, r * gain / 65535 * kk)) * 255; o3[1] = enc(Math.min(1, g * gain / 65535 * kk)) * 255; o3[2] = enc(Math.min(1, b * gain / 65535 * kk)) * 255; }
+        else { o3[0] = lut[r | 0]; o3[1] = lut[g | 0]; o3[2] = lut[b | 0]; }
+      };
+      if (k0 === 1) {
+        for (let i = 0, j = 0, k = 0; i < n; i++, j += C, k += 4) { pix(j); px[k] = o3[0]; px[k + 1] = o3[1]; px[k + 2] = o3[2]; px[k + 3] = 255; }
+      } else {   // 2×2 muestras por píxel de salida (sin dientes de sierra)
+        const inv = 1 / k0;
+        for (let y = 0, k = 0; y < H; y++) for (let x = 0; x < W; x++, k += 4) {
+          let R = 0, G = 0, B = 0;
+          for (let sy = 0; sy < 2; sy++) for (let sx = 0; sx < 2; sx++) {
+            const X = Math.min(width - 1, ((x + 0.25 + sx * 0.5) * inv) | 0), Y = Math.min(height - 1, ((y + 0.25 + sy * 0.5) * inv) | 0);
+            pix((Y * width + X) * C); R += o3[0]; G += o3[1]; B += o3[2]; }
+          px[k] = R / 4; px[k + 1] = G / 4; px[k + 2] = B / 4; px[k + 3] = 255;
+        }
       }
-      if (lastPreview) matchToPreview(px, width, height, lastPreview);
-      chromaDenoise(px, width, height);
+      if (lastPreview) matchToPreview(px, W, H, lastPreview);
+      chromaDenoise(px, W, H);
       ctx.putImageData(out, 0, 0);
       return canvas;
     } finally {
