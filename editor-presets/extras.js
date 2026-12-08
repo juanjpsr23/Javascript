@@ -592,11 +592,11 @@
   const CREATORS = [
     { id: "jayp", name: "JayP", role: "Eventos, DJs y vida nocturna", owned: true, c: ["#c6ff3d", "#1d2a00"],
       presets: () => window.PRESETS.map((p) => p.name), luts: [], fx: ["Radial Blur cortado", "Resplandor"] },
-    { id: "stills", name: "Stillz", role: "Creador", price: 19, c: ["#ff4fd8", "#2a0a24"], isNew: true,
+    { id: "stills", name: "Stillz", av: "creators/stillz-av.jpg", ban: "creators/stillz-banner.jpg", role: "Creador", price: 19, c: ["#ff4fd8", "#2a0a24"], isNew: true,
       presets: () => ["Próximamente"], luts: [], fx: [] },
-    { id: "felipe", name: "Felipe Orvi", role: "Creador", price: 19, c: ["#3dd6ff", "#04202a"], isNew: true,
+    { id: "felipe", name: "Felipe Orvi", av: "creators/orvi-av.jpg", ban: "creators/orvi-banner.jpg", role: "Creador", price: 19, c: ["#3dd6ff", "#04202a"], isNew: true,
       presets: () => ["Próximamente"], luts: [], fx: [] },
-    { id: "alemisle", name: "Alemizzle", role: "Influencer", price: 19, c: ["#ffb03d", "#2a1600"], isNew: true,
+    { id: "alemisle", name: "Alemizzle", av: "creators/alemizzle-av.jpg", ban: "creators/alemizzle-banner.jpg", role: "Influencer", price: 19, c: ["#ffb03d", "#2a1600"], isNew: true,
       presets: () => ["Próximamente"], luts: [], fx: [] },
   ];
   const initials = (n) => n.split(" ").map((w) => w[0]).slice(0, 2).join("");
@@ -605,7 +605,7 @@
   CREATORS.forEach((cr) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "creator";
     const n = cr.presets().length;
-    b.innerHTML = `<div class="cr-cover" style="${cover(cr.c)}"><span class="cr-av">${initials(cr.name)}</span></div>
+    b.innerHTML = `<div class="cr-cover" style="${cr.av ? `background:url(${cr.av}) center/cover` : cr.id === "jayp" ? "background:#000 url(logo.png) center/70% no-repeat" : cover(cr.c)}">${cr.av || cr.id === "jayp" ? "" : `<span class="cr-av">${initials(cr.name)}</span>`}</div>
       <div class="cr-info"><b>${cr.name}</b><small>${cr.role}</small><small>${n} presets · ${cr.luts.length} LUTs · ${cr.fx.length} efectos</small></div>
       <span class="cr-price ${cr.owned ? "owned" : ""}">${cr.owned ? "Tuyo" : "🔒 $" + cr.price}</span>`;
     b.onclick = () => openCreator(cr);
@@ -617,7 +617,7 @@
   add.onclick = () => $("linkGallery").click(); st.appendChild(add);
   CREATORS.forEach((cr) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "story" + (cr.isNew || cr.owned ? " new" : "");
-    const av = cr.id === "jayp" ? '<i style="background-image:url(logo.png);background-color:#000"></i>' : `<i style="${cover(cr.c)}">${initials(cr.name)}</i>`;
+    const av = cr.id === "jayp" ? '<i style="background-image:url(logo.png);background-color:#000"></i>' : cr.av ? `<i style="background-image:url(${cr.av})"></i>` : `<i style="${cover(cr.c)}">${initials(cr.name)}</i>`;
     b.innerHTML = av + `<small>${cr.name}</small>`; b.onclick = () => openCreator(cr); st.appendChild(b);
   });
   const SLIDES = [
@@ -630,8 +630,9 @@
   const hb = $("hBanner"), dots = $("hbDots");
   SLIDES.forEach((sl, i) => {
     const d = document.createElement("button"); d.type = "button"; d.className = "hb-slide";
-    d.style.cssText = sl.img ? `background-image:linear-gradient(transparent 35%,#000d),url(${sl.img})` : `${cover(sl.c.c)}`;
-    d.innerHTML = (sl.c ? `<span class="hb-av" style="${cover(sl.c.c)}">${initials(sl.c.name)}</span>` : "") + `<small>${sl.k}</small><b>${sl.t}</b><span>${sl.s}</span>`;
+    const bimg = sl.img || (sl.c && sl.c.ban);
+    d.style.cssText = bimg ? `background-image:linear-gradient(transparent 35%,#000d),url(${bimg})` : `${cover(sl.c.c)}`;
+    d.innerHTML = (sl.c && !sl.c.ban ? `<span class="hb-av" style="${cover(sl.c.c)}">${initials(sl.c.name)}</span>` : "") + `<small>${sl.k}</small><b>${sl.t}</b><span>${sl.s}</span>`;
     d.onclick = () => { if (sl.c) openCreator(sl.c); };
     hb.appendChild(d); const o = document.createElement("i"); dots.appendChild(o);
   });
@@ -657,7 +658,7 @@
     const pg = $("creatorPage"), locked = !cr.owned;
     const tiles = (arr, kind) => arr.map((name, i) => `<div class="tile ${locked ? "locked" : ""}" style="${cover([cr.c[0] + (i % 2 ? "cc" : ""), cr.c[1]])}"><span>${name}</span>${locked ? "<i>🔒</i>" : ""}<em>${kind}</em></div>`).join("");
     pg.innerHTML = `<button class="ic cp-back" type="button" aria-label="Volver">‹</button>
-      <div class="cp-banner" style="${cover(cr.c)}"><span class="cr-av big">${initials(cr.name)}</span></div>
+      <div class="cp-banner" style="${cr.ban ? `background:url(${cr.ban}) center/cover` : cover(cr.c)}">${cr.av ? `<span class="cr-av big" style="background:url(${cr.av}) center/cover"></span>` : `<span class="cr-av big">${initials(cr.name)}</span>`}</div>
       <h2>${cr.name}</h2><p class="cp-role">${cr.role}</p>
       <button class="btn primary cp-cta" type="button">${locked ? `Desbloquear todo · $${cr.price}` : "Editar con sus presets"}</button>
       <h3>Presets</h3><div class="tiles">${tiles(cr.presets(), "Preset")}</div>
