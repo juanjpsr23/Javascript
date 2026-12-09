@@ -795,7 +795,28 @@
     } catch (err) { done("Error: " + err.message); }
   };
 
+  // Revelar una foto con un look (sin tocar el editor): para las entregas a clientes
+  async function decodeAny(file) {
+    if (window.RawLoader && RawLoader.isRaw(file)) return (await RawLoader.load(file)).canvas;
+    return await createImageBitmap(file);
+  }
+  async function renderLook(img, look, maxSide) {
+    const keep = snapshot(), kimg = state.img;
+    try {
+      state.img = img; applyLook(look || {});
+      const c = drawScaled(img, maxSide, undefined, null);
+      await renderInto(c, state.preset, state.intensity, true);
+      return c;
+    } finally { const o = JSON.parse(keep); applyLook(o); state.crop = o.c || null; state.img = kimg; }
+  }
+  const allLooks = () => [
+    { id: "orig", name: "Original", look: {} },
+    { id: "bn", name: "Blanco y negro", look: { a: { bw: 100, contrast: 18 } } },
+    ...window.PRESETS.map((p) => ({ id: p.id, name: p.name, look: p.look || { p: p.id, i: 1 } })),
+    ...myPresets().map((p) => ({ id: p.id, name: p.name + " (mío)", look: p.look })),
+  ];
+
   // Acceso para el panel de ajustes privado (admin.js)
-  window.EditorApp = { state, loadFile, openFromRoll, remember, renderAdj, renderFx: () => renderFx(), fxSelect: (n) => { fxSel = n; renderFx(); }, updatePreview, rebuildPresets: () => state.img && buildPresetList(), openTool };
+  window.EditorApp = { state, loadFile, openFromRoll, remember, renderAdj, renderFx: () => renderFx(), fxSelect: (n) => { fxSel = n; renderFx(); }, updatePreview, rebuildPresets: () => state.img && buildPresetList(), openTool, decodeAny, renderLook, allLooks };
   window.dispatchEvent(new Event("editor-ready"));
 })();

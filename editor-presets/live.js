@@ -78,6 +78,7 @@
   $("livePull").onclick = () => $("liveIn").click();
   document.querySelectorAll(".live-tabs button").forEach((b) => (b.onclick = () => {
     filter = b.dataset.f; document.querySelectorAll(".live-tabs button").forEach((c) => c.classList.toggle("active", c === b)); render(); }));
+  $("liveDlv").onclick = () => { const m = list.filter((x) => x.mark).map((x) => x.f); if (!m.length) { status("Marca con ★ las fotos del cliente"); return; } window.openDelivery(m); };
   $("liveHelpBtn").onclick = () => ($("liveHelp").hidden = !$("liveHelp").hidden);
   // al volver a la app (después de disparar), recordar traer las nuevas
   document.addEventListener("visibilitychange", () => {

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=72" />
+  <link rel="stylesheet" href="styles.css?v=73" />
 </head>
 <body>
   <!-- ===== Inicio: galería y creadores ===== -->
@@ -20,6 +20,7 @@
     <div class="home-view" data-view="galeria">
       <div class="stories" id="stories"></div>
       <div class="hb-wrap"><div class="hbanner" id="hBanner"></div><div class="hb-dots" id="hbDots"></div></div>
+      <button type="button" class="cont-btn dlv-home" id="dlvHome"><i class="dlv-ic">⇪</i><span><b>Entregar a un cliente</b><small>Un link con sus fotos y 2 ediciones para elegir</small></span><em>›</em></button>
       <button type="button" class="cont-btn" id="contBtn" hidden><i id="contThumb"></i><span><b>Seguir editando</b><small id="contSub">Vuelve a tu última foto</small></span><em>›</em></button>
       <div class="gal-tabs"><button type="button" class="active" data-g="all">Galería</button><button type="button" data-g="edit">Editadas</button><small id="galCount"></small></div>
       <div class="gal-grid" id="galGrid"></div>
@@ -77,6 +78,7 @@
       </div>
       <button type="button" class="live-pull" id="livePull">＋ Traer nuevas</button>
       <input type="file" id="liveIn" accept="image/*,.arw,.dng,.cr2,.cr3,.nef,.raf,.orf,.rw2" multiple hidden>
+      <button type="button" class="live-dlv" id="liveDlv">⇪ Entregar marcadas a un cliente</button>
       <div class="live-tabs gal-tabs"><button type="button" class="active" data-f="all">Sesión</button><button type="button" data-f="mark">★ Marcadas</button></div>
       <p class="live-empty" id="liveEmpty">Aún no hay fotos en la sesión. Dispara, luego toca <b>Traer nuevas</b>: la más reciente queda primero y se abre directo en tus presets.</p>
       <div class="gal-grid live-grid" id="liveGrid"></div>
@@ -92,6 +94,27 @@
         <button type="button" data-h="creadores"><i>☆</i>Creadores</button>
       </nav>
   </section>
+
+  <!-- ===== Entrega a cliente ===== -->
+  <div class="dlv-sheet" id="dlvSheet" hidden>
+    <div class="dlv-card">
+      <div class="dlv-top"><b>Entregar a un cliente</b><button type="button" id="dlvClose" aria-label="Cerrar">×</button></div>
+      <p class="dlv-sub">Tu cliente recibe un link (no necesita la app) con cada foto en 2 ediciones: elige la que prefiera y la descarga.</p>
+      <label class="dlv-l">Nombre de la entrega<input id="dlvTitle" placeholder="Ej. Concierto Feid · Laura"></label>
+      <div class="dlv-row"><span id="dlvCount"></span><button type="button" id="dlvPick">＋ Elegir fotos</button></div>
+      <input type="file" id="dlvIn" accept="image/*,.arw,.dng,.cr2,.cr3,.nef,.raf,.orf,.rw2" multiple hidden>
+      <div class="dlv-files" id="dlvFiles"></div>
+      <label class="dlv-l">Edición 1<select id="dlvA"></select></label>
+      <label class="dlv-l">Edición 2<select id="dlvB"></select></label>
+      <p class="dlv-warn" id="dlvNoKey" hidden>Para publicar entregas abre la app con <b>#admin</b> al final del link y guarda tu clave de GitHub una vez.</p>
+      <button type="button" class="live-pull" id="dlvGo">Crear link</button>
+      <div class="dlv-out" id="dlvOut" hidden>
+        <input id="dlvLink" readonly>
+        <div class="dlv-row"><button type="button" id="dlvCopy">Copiar link</button><button type="button" id="dlvShare">Enviar</button></div>
+        <small>El link funciona en 1–2 minutos (mientras GitHub publica las fotos).</small>
+      </div>
+    </div>
+  </div>
 
   <!-- ===== Editor ===== -->
   <section id="editor" class="editor" hidden>
@@ -277,14 +300,15 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=72"></script>
-  <script src="presets.js?v=72"></script>
-  <script src="raw.js?v=72"></script>
-  <script src="lightroom.js?v=72"></script>
-  <script src="app.js?v=72"></script>
-  <script src="admin.js?v=72"></script>
-  <script src="cameras.js?v=72"></script>
-  <script src="extras.js?v=72"></script>
-  <script src="live.js?v=72"></script>
+  <script src="icons.js?v=73"></script>
+  <script src="presets.js?v=73"></script>
+  <script src="raw.js?v=73"></script>
+  <script src="lightroom.js?v=73"></script>
+  <script src="app.js?v=73"></script>
+  <script src="admin.js?v=73"></script>
+  <script src="cameras.js?v=73"></script>
+  <script src="extras.js?v=73"></script>
+  <script src="live.js?v=73"></script>
+  <script src="deliver.js?v=73"></script>
 </body>
 </html>
