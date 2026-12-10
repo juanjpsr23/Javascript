@@ -84,5 +84,27 @@
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden && list.length && !$("liveView").hidden && $("editor").hidden) status("¿Tomaste más? Toca “Traer nuevas”");
   });
+  // ---- App nativa de iPhone: las fotos nuevas de la galería llegan solas ----
+  const NATIVE = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.jayp;
+  if (NATIVE) {
+    const box = $("liveAuto"), chk = $("liveAutoOn"); box.hidden = false;
+    let queue = Promise.resolve();
+    window.JayPNative = {
+      newPhotos(arr) {
+        arr.forEach((p) => (queue = queue.then(async () => {
+          try {
+            const r = await fetch("jayp-photo://asset?id=" + encodeURIComponent(p.id)); if (!r.ok) throw new Error(r.status);
+            const b = await r.blob();
+            await add([new File([b], p.name, { type: b.type, lastModified: Math.round(p.t) })]);
+          } catch (e) { status("No se pudo leer " + p.name); }
+        })));
+      },
+      denied() { chk.checked = false; localStorage.removeItem("jayp-live-auto"); status("Permite el acceso a Fotos en Ajustes › JayP"); },
+    };
+    const set = (on) => { chk.checked = on; on ? localStorage.setItem("jayp-live-auto", "1") : localStorage.removeItem("jayp-live-auto");
+      NATIVE.postMessage({ cmd: on ? "watch" : "stop" }); if (on) status("Vigilando tu galería: dispara y aparecen aquí"); };
+    chk.onchange = () => set(chk.checked);
+    if (localStorage.getItem("jayp-live-auto")) set(true);
+  }
   render();
 })();

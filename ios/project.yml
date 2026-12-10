@@ -1,0 +1,34 @@
+# Proyecto de Xcode de JayP. Se genera con XcodeGen:  brew install xcodegen  →  cd ios && xcodegen
+name: JayP
+options:
+  bundleIdPrefix: com.jayp
+  deploymentTarget:
+    iOS: "16.0"
+targets:
+  JayP:
+    type: application
+    platform: iOS
+    sources: [JayP]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.jayp.editor
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        MARKETING_VERSION: "1.0"
+        CURRENT_PROJECT_VERSION: "1"
+        SWIFT_VERSION: "5.0"
+    info:
+      path: JayP/Info.plist
+      properties:
+        CFBundleDisplayName: JayP
+        UILaunchScreen:
+          UIColorName: LaunchBG
+        UIStatusBarStyle: UIStatusBarStyleLightContent
+        UIViewControllerBasedStatusBarAppearance: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSPhotoLibraryUsageDescription: JayP lee tus fotos para mostrarte al instante las que tomas con tu cámara y poder editarlas.
+        NSPhotoLibraryAddUsageDescription: JayP guarda en Fotos las imágenes que editas y descargas.
+        NSCameraUsageDescription: JayP usa la cámara para la cámara vintage.
+        WKAppBoundDomains: [juanjpsr23.github.io, api.github.com]

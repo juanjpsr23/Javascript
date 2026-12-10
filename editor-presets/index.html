@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=75" />
+  <link rel="stylesheet" href="styles.css?v=76" />
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -82,6 +82,7 @@
           <li>Toca <b>Traer nuevas</b> y elige las fotos (ARW, JPG o DNG). Solo se agregan las que no estaban.</li>
         </ol>
       </div>
+      <label class="live-auto" id="liveAuto" hidden><input type="checkbox" id="liveAutoOn"><span><b>Automático</b><small>Las fotos que lleguen a tu galería aparecen solas aquí</small></span></label>
       <button type="button" class="live-pull" id="livePull">＋ Traer nuevas</button>
       <input type="file" id="liveIn" accept="image/*,.arw,.dng,.cr2,.cr3,.nef,.raf,.orf,.rw2" multiple hidden>
       <button type="button" class="live-dlv" id="liveDlv">⇪ Entregar marcadas a un cliente</button>
@@ -306,16 +307,16 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=75"></script>
-  <script src="presets.js?v=75"></script>
-  <script src="raw.js?v=75"></script>
-  <script src="lightroom.js?v=75"></script>
-  <script src="app.js?v=75"></script>
-  <script src="admin.js?v=75"></script>
-  <script src="cameras.js?v=75"></script>
-  <script src="extras.js?v=75"></script>
-  <script src="live.js?v=75"></script>
-  <script src="deliver.js?v=75"></script>
+  <script src="icons.js?v=76"></script>
+  <script src="presets.js?v=76"></script>
+  <script src="raw.js?v=76"></script>
+  <script src="lightroom.js?v=76"></script>
+  <script src="app.js?v=76"></script>
+  <script src="admin.js?v=76"></script>
+  <script src="cameras.js?v=76"></script>
+  <script src="extras.js?v=76"></script>
+  <script src="live.js?v=76"></script>
+  <script src="deliver.js?v=76"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>
