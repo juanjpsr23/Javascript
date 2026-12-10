@@ -25,29 +25,29 @@ struct TetherBanner: View {
     @State private var pulse = false
 
     var body: some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 8) {
             Circle().fill(Color.white)
-                .frame(width: 10, height: 10)
+                .frame(width: 7, height: 7)
                 .opacity(pulse ? 0.3 : 1).scaleEffect(pulse ? 0.75 : 1)
                 .animation(.easeInOut(duration: 0.7).repeatForever(autoreverses: true), value: pulse)
                 .onAppear { pulse = true }
             VStack(alignment: .leading, spacing: 1) {
                 Text(tether.live ? "\(tether.model.isEmpty ? "Cámara" : tether.model) conectada" : (tether.model.isEmpty ? "Cámara" : tether.model))
-                    .font(.system(size: 15, weight: .heavy))
-                Text(tether.status).font(.system(size: 12, weight: .semibold)).opacity(0.9).lineLimit(1)
+                    .font(.system(size: 13, weight: .bold))
+                Text(tether.status).font(.system(size: 10.5, weight: .medium)).opacity(0.9).lineLimit(1)
             }
             if tether.count > 0 {
-                Text("\(tether.count)").font(.system(size: 15, weight: .heavy))
-                    .padding(.horizontal, 9).padding(.vertical, 3)
+                Text("\(tether.count)").font(.system(size: 12, weight: .heavy))
+                    .padding(.horizontal, 7).padding(.vertical, 2)
                     .background(Capsule().fill(Color.white)).foregroundColor(Color(red: 0.88, green: 0.14, blue: 0.11))
             }
         }
         .foregroundColor(.white)
-        .padding(.horizontal, 16).padding(.vertical, 9)
+        .padding(.horizontal, 13).padding(.vertical, 5)
         .background(Capsule().fill(tether.live ? Color(red: 0.88, green: 0.14, blue: 0.11) : Color(white: 0.15)))
         .overlay(Capsule().stroke(Color.white.opacity(0.25)))
-        .shadow(color: (tether.live ? Color.red : Color.black).opacity(0.5), radius: 12, y: 4)
-        .padding(.top, 2)
+        .shadow(color: Color.black.opacity(0.35), radius: 6, y: 2)
+        .padding(.top, 10)
         .allowsHitTesting(false)
         .transition(.move(edge: .top).combined(with: .opacity))
     }

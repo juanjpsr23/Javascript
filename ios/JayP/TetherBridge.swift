@@ -258,7 +258,6 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
           if (!document.getElementById('jayp-tether-css')) {
             var st = document.createElement('style'); st.id = 'jayp-tether-css';
             st.textContent = '@keyframes jaypPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}'
-              + 'body.jayp-tether .home-nav button[data-h="vivo"]{opacity:1!important;color:#fff!important;background:linear-gradient(to top,#e0241b 0,#e0241b 55%,transparent 55%)!important;border-radius:12px 12px 0 0!important;font-weight:800}'
               + 'body.jayp-tether .home-nav button[data-h="vivo"] i{color:#ff3b30;animation:jaypPulse 1.2s infinite;text-shadow:0 0 8px #ff3b30}';
             document.head.appendChild(st);
           }
