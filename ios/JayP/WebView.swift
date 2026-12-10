@@ -60,8 +60,8 @@ struct WebContainer: UIViewRepresentable {
                      decisionHandler: @escaping (WKNavigationActionPolicy) -> Void) {
             if action.shouldPerformDownload { decisionHandler(.download); return }
             if let url = action.request.url, let scheme = url.scheme?.lowercased() {
-                let internal = (scheme == "https" && url.host == APP_HOST) || scheme == "blob" || scheme == "data" || scheme == "about" || scheme == "jayp-photo"
-                if !internal {
+                let isInternal = (scheme == "https" && url.host == APP_HOST) || scheme == "blob" || scheme == "data" || scheme == "about" || scheme == "jayp-photo"
+                if !isInternal {
                     UIApplication.shared.open(url)
                     decisionHandler(.cancel); return
                 }
