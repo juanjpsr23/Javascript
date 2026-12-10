@@ -166,6 +166,29 @@
   };
   document.addEventListener("input", (e) => { if (e.target.type === "range") fill(e.target); });
   window.fillSlider = fill;
+  // Barras: solo se mueven si arrastras desde la bolita (tocar la barra o deslizar la página no cambia nada);
+  // doble toque = volver al valor inicial.
+  const thumbX = (r) => { const b = r.getBoundingClientRect(), min = +r.min || 0, max = r.max === "" ? 100 : +r.max, T = 20;
+    return b.left + T / 2 + ((+r.value - min) / (max - min)) * (b.width - T); };
+  let rTap = { r: null, t: 0 };
+  const guard = (e) => {
+    const r = e.target; if (!(r instanceof HTMLInputElement) || r.type !== "range") return;
+    const x = e.touches ? e.touches[0].clientX : e.clientX, now = Date.now();
+    if (rTap.r === r && now - rTap.t < 320) {   // doble toque
+      e.preventDefault(); rTap.r = null;
+      if (r._reset) r._reset(); else { r.value = r.defaultValue; r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); }
+      return;
+    }
+    rTap = { r, t: now };
+    if (Math.abs(x - thumbX(r)) > 26) { e.preventDefault(); r._lock = r.value; }   // fuera de la bolita: no salta
+    else r._lock = null;
+  };
+  document.addEventListener("input", (e) => { const r = e.target; if (r._lock != null && r.value !== r._lock) { r.value = r._lock; e.stopImmediatePropagation(); } }, true);
+  document.addEventListener("change", (e) => { if (e.target._lock != null) e.stopImmediatePropagation(); }, true);
+  const unlock = () => setTimeout(() => document.querySelectorAll("input[type=range]").forEach((r) => (r._lock = null)), 0);
+  ["pointerup", "pointercancel"].forEach((t) => document.addEventListener(t, unlock, true));
+  document.addEventListener("pointerdown", guard, true);
+  document.addEventListener("touchstart", (e) => { const r = e.target; if (r._lock != null) e.preventDefault(); }, { capture: true, passive: false });
 
   $("pickBtn").onclick = (e) => { e.stopPropagation(); fileInput.click(); };
 
@@ -569,6 +592,8 @@
     r.oninput = () => { remember(); state.adj[key] = +r.value; out.textContent = +r.value ? fmt(+r.value, step) : "0"; fill(r);
       clearTimeout(adjT); adjT = setTimeout(updatePreview, 120); };
     r.ondblclick = () => { remember(); state.adj[key] = def; renderAdj(); updatePreview(); };
+    r._reset = r.ondblclick;
+    if (key === "temp") r.classList.add("trk-temp"); if (key === "tint") r.classList.add("trk-tint");
     row.querySelector(".adj-head").ondblclick = r.ondblclick;
     list.appendChild(row); fill(r);
     return r;
