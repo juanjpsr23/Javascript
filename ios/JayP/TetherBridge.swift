@@ -15,6 +15,9 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
 
     @Published var status = ""          // texto corto que se ve arriba en la app
     @Published var count = 0            // fotos recibidas por cable en esta conexión
+    @Published var model = ""           // p. ej. "Sony α7 IV"
+    @Published var live = false { didSet { syncWeb() } }   // conexión lista: las fotos van a En vivo
+    private var isSony = false
 
     private let browser = ICDeviceBrowser()
     private var camera: ICCameraDevice?
@@ -49,34 +52,51 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
         guard let cam = device as? ICCameraDevice else { return }
         log("cámara: \(cam.name ?? "?") caps=\(cam.capabilities)")
         camera = cam; sonyReady = false; catalogReady = false; tid = 1
-        DispatchQueue.main.async { self.count = 0 }
+        let n = cam.name ?? ""
+        isSony = n.uppercased().contains("ILCE") || n.lowercased().contains("sony")
+        DispatchQueue.main.async { self.count = 0; self.model = Self.prettyName(n) }
         cam.delegate = self
-        show("Conectando \(cam.name ?? "cámara")…")
+        show("Conectando…")
         cam.requestOpenSession()
     }
 
     func deviceBrowser(_ browser: ICDeviceBrowser, didRemove device: ICDevice, moreGoing: Bool) {
-        if device == camera { camera = nil; show("") }
+        if device == camera { disconnected() }
+    }
+
+    private func disconnected() {
+        camera = nil; sonyReady = false
+        DispatchQueue.main.async { self.live = false; self.model = "" }
+        show("")
+    }
+
+    // "ILCE-7M4" → "Sony α7 IV"
+    static func prettyName(_ raw: String) -> String {
+        let u = raw.uppercased()
+        guard u.hasPrefix("ILCE-") else { return raw.isEmpty ? "Cámara" : raw }
+        var m = String(u.dropFirst(5))                 // 7M4, 7RM5, 7SM3, 7CM2, 6700, 1, 9M3
+        let roman = ["2": "II", "3": "III", "4": "IV", "5": "V", "6": "VI"]
+        var gen = ""
+        if let r = m.range(of: "M", options: .backwards), let g = roman[String(m[r.upperBound...])] {
+            gen = " " + g; m = String(m[..<r.lowerBound])
+        }
+        return "Sony α" + m + gen
     }
 
     // ---- Sesión ----
     func device(_ device: ICDevice, didOpenSessionWithError error: Error?) {
         if let error = error { show("No se pudo abrir la cámara: \(error.localizedDescription)"); return }
         log("sesión abierta")
-        if (device.name ?? "").uppercased().contains("ILCE") || (device.name ?? "").lowercased().contains("sony") {
-            sonyHandshake()
-        } else {
-            show("Cámara conectada")
-        }
+        if isSony { sonyHandshake() } else { show("Conectada"); DispatchQueue.main.async { self.live = true } }
     }
 
     func device(_ device: ICDevice, didCloseSessionWithError error: Error?) { log("sesión cerrada \(String(describing: error))") }
-    func didRemove(_ device: ICDevice) { if device == camera { camera = nil; show("") } }
+    func didRemove(_ device: ICDevice) { if device == camera { disconnected() } }
     func device(_ device: ICDevice, didEncounterError error: Error?) { log("error: \(String(describing: error))") }
     func deviceDidBecomeReady(withCompleteContentCatalog device: ICCameraDevice) {
         catalogReady = true   // lo que ya estaba en la tarjeta no se baja
         log("catálogo listo: \(device.mediaFiles?.count ?? 0) archivos")
-        if !sonyReady { show("Cámara conectada (MTP) · dispara") }
+        if !isSony { show("Conectada · dispara") }
     }
 
     // ---- Camino MTP: archivos nuevos en la tarjeta ----
@@ -123,7 +143,7 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
     }
 
     private func sonyHandshake() {
-        show("Conectando con la Sony…")
+        show("Conectando…")
         ptp(0x9201, [1, 0, 0]) { _, _, _ in
             self.ptp(0x9201, [2, 0, 0]) { _, _, _ in
                 // versión del protocolo: 0x012C las Sony nuevas (a7 IV), 0x00C8 las anteriores
@@ -131,7 +151,7 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
                     let finish = {
                         self.ptp(0x9201, [3, 0, 0]) { ok3, _, rc in
                             self.sonyReady = ok3
-                            if ok3 { self.show("Sony conectada · dispara y llegan aquí") }
+                            if ok3 { self.show("Dispara: las fotos llegan a En vivo"); self.live = true }
                             else { self.show(String(format: "La Sony no aceptó el modo remoto (%04X). Revisa Modo conexión USB.", rc)) }
                         }
                     }
@@ -195,7 +215,7 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
         // 1) directo a En vivo (el RAW si llegó; si no, el JPG)
         if let main = raw ?? img { toLive(main) }
         count += 1
-        status = "\(count) por cable · última: \(files[0].lastPathComponent)"
+        status = "\(count) foto\(count == 1 ? "" : "s") · última \(files[0].lastPathComponent)"
         // 2) copia de respaldo en Fotos (no se vuelve a mandar a En vivo: PhotoBridge la ignora)
         PHPhotoLibrary.requestAuthorization(for: .addOnly) { st in
             guard st == .authorized || st == .limited else { self.log("sin permiso para guardar en Fotos"); return }
@@ -228,6 +248,24 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
         let name = (String(id.dropFirst(7)) as NSString).lastPathComponent
         let u = dir.appendingPathComponent(name)
         return FileManager.default.fileExists(atPath: u.path) ? u : nil
+    }
+
+    // marca la página: con la cámara lista, el botón En vivo se pone en rojo
+    func syncWeb() {
+        let on = live ? "true" : "false"
+        let js = """
+        (function(on){
+          if (!document.getElementById('jayp-tether-css')) {
+            var st = document.createElement('style'); st.id = 'jayp-tether-css';
+            st.textContent = '@keyframes jaypPulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:.35;transform:scale(.8)}}'
+              + 'body.jayp-tether .home-nav button[data-h="vivo"]{opacity:1!important;color:#fff!important;background:linear-gradient(to top,#e0241b 0,#e0241b 55%,transparent 55%)!important;border-radius:12px 12px 0 0!important;font-weight:800}'
+              + 'body.jayp-tether .home-nav button[data-h="vivo"] i{color:#ff3b30;animation:jaypPulse 1.2s infinite;text-shadow:0 0 8px #ff3b30}';
+            document.head.appendChild(st);
+          }
+          document.body.classList.toggle('jayp-tether', on);
+        })(\(on))
+        """
+        DispatchQueue.main.async { self.web?.evaluateJavaScript(js, completionHandler: nil) }
     }
 
     private func toLive(_ file: URL) {

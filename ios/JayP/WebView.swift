@@ -189,6 +189,9 @@ struct WebContainer: UIViewRepresentable {
             present(a)
         }
 
+        // al cargar (o recargar) la página, volver a marcar En vivo si la cámara sigue conectada
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { TetherBridge.shared.syncWeb() }
+
         // si el sistema cierra el proceso web (poca memoria), recargar
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
     }
