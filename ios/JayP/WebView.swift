@@ -17,6 +17,7 @@ struct WebContainer: UIViewRepresentable {
         cfg.allowsInlineMediaPlayback = true
         cfg.setURLSchemeHandler(c.photos, forURLScheme: "jayp-photo")
         cfg.userContentController.add(c, name: "jayp")
+        cfg.userContentController.addUserScript(WKUserScript(source: PageFeeder.userScript, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         let wv = WKWebView(frame: .zero, configuration: cfg)
         wv.isOpaque = false
         wv.backgroundColor = .black
@@ -28,7 +29,9 @@ struct WebContainer: UIViewRepresentable {
         if #available(iOS 16.4, *) { wv.isInspectable = true }   // depurar desde Safari del Mac
         c.web = wv
         TetherBridge.shared.web = wv
-        c.photos.onNew = { [weak c] list in c?.send("newPhotos", list) }
+        PageFeeder.shared.web = wv
+        // Automático: las fotos nuevas de la galería entran a En vivo (RAW revelado con el motor de Apple)
+        c.photos.onNew = { list in PageFeeder.shared.send(assetIDs: list.compactMap { $0["id"] as? String }, to: .live) }
         c.photos.onDenied = { [weak c] in c?.send("denied", [] as [Any]) }
         wv.load(URLRequest(url: APP_URL))
         return wv
@@ -107,20 +110,7 @@ struct WebContainer: UIViewRepresentable {
             picker.dismiss(animated: true)
             let ids = results.compactMap { $0.assetIdentifier }
             guard !ids.isEmpty else { return }
-            let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
-            var byId: [String: PHAsset] = [:]
-            assets.enumerateObjects { a, _, _ in byId[a.localIdentifier] = a }
-            let list: [[String: Any]] = ids.compactMap { id in
-                guard let a = byId[id] else { return nil }
-                return ["id": id, "name": PhotoBridge.best(a)?.originalFilename ?? "foto.jpg",
-                        "t": (a.creationDate ?? Date()).timeIntervalSince1970 * 1000]
-            }
-            if list.count < ids.count {
-                let a = UIAlertController(title: nil, message: "Algunas fotos no se pudieron abrir. Permite el acceso a todas las fotos en Ajustes › JayP › Fotos.", preferredStyle: .alert)
-                a.addAction(UIAlertAction(title: "OK", style: .default)); present(a)
-            }
-            guard let data = try? JSONSerialization.data(withJSONObject: list), let json = String(data: data, encoding: .utf8) else { return }
-            web?.evaluateJavaScript("window.JayPGallery && JayPGallery.picked(\(json))", completionHandler: nil)
+            PageFeeder.shared.send(assetIDs: ids, to: .gallery)
         }
 
         // ventanas nuevas (target=_blank / window.open) → Safari

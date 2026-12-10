@@ -2,6 +2,7 @@ import Foundation
 import ImageCaptureCore
 import Photos
 import WebKit
+import UniformTypeIdentifiers
 
 // Cámara por cable (USB‑C): cada foto que disparas pasa al iPhone, se guarda en Fotos y, con
 // En vivo › Automático activado, PhotoBridge la manda a la sesión como cualquier foto nueva.
@@ -213,7 +214,7 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
         let isRaw = { (u: URL) in ["ARW", "SR2", "SRF", "DNG"].contains(u.pathExtension.uppercased()) }
         let raw = files.first(where: isRaw), img = files.first(where: { !isRaw($0) })
         // 1) directo a En vivo (el RAW si llegó; si no, el JPG)
-        if let main = raw ?? img { toLive(main) }
+        if let main = raw ?? img { Task { @MainActor in PageFeeder.shared.send(file: main, to: .live) } }
         count += 1
         status = "\(count) foto\(count == 1 ? "" : "s") · última \(files[0].lastPathComponent)"
         // 2) copia de respaldo en Fotos (no se vuelve a mandar a En vivo: PhotoBridge la ignora)
@@ -269,20 +270,6 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
         DispatchQueue.main.async { self.web?.evaluateJavaScript(js, completionHandler: nil) }
     }
 
-    private func toLive(_ file: URL) {
-        let item: [String: Any] = ["id": "tether:" + file.lastPathComponent, "name": file.lastPathComponent,
-                                   "t": Date().timeIntervalSince1970 * 1000]
-        guard let data = try? JSONSerialization.data(withJSONObject: [item]), let json = String(data: data, encoding: .utf8) else { return }
-        // abre En vivo si estás en el inicio (no interrumpe si estás editando) y agrega la foto a la sesión
-        let js = """
-        (function(){
-          var ed = document.getElementById('editor'), lv = document.getElementById('liveView');
-          if (lv && lv.hidden && (!ed || ed.hidden)) { var b = document.querySelector('[data-h="vivo"]'); if (b) b.click(); }
-          if (window.JayPNative) { JayPNative.newPhotos(\(json)); return 'ok'; } return 'sin-JayPNative';
-        })()
-        """
-        web?.evaluateJavaScript(js) { r, e in self.log("En vivo ← \(file.lastPathComponent): \(r ?? "") \(e.map { "\($0)" } ?? "")") }
-    }
 }
 
 // ---- utilidades PTP (little‑endian) ----

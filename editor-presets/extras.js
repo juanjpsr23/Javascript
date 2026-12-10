@@ -510,18 +510,12 @@
   // =================== INICIO: GALERÍA ===================
   const gal = [];
   const grid = $("galGrid");
-  const NATIVE = window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.jayp;
-  // App de iPhone: se abre el selector de Fotos (varias a la vez, con el RAW original); en la web, el selector de archivos
-  $("linkGallery").onclick = () => {
-    if (NATIVE) { NATIVE.postMessage({ cmd: "pickGallery" }); return; }
-    $("galleryInput").value = ""; $("galleryInput").click();
-  };
-  $("galleryInput").onchange = () => addToGallery([...$("galleryInput").files]);
-  function addToGallery(files) {
-    files.forEach((f) => {
+  $("linkGallery").onclick = () => { $("galleryInput").value = ""; $("galleryInput").click(); };
+  $("galleryInput").onchange = () => {
+    [...$("galleryInput").files].forEach((f) => {
       gal.unshift(f);
       const b = document.createElement("button"); b.type = "button"; b.className = "gal-item";
-      if (/^image\/(jpeg|png|webp|heic|heif)$/.test(f.type)) { const im = new Image(); im.src = URL.createObjectURL(f); im.loading = "lazy"; im.alt = ""; b.appendChild(im); }
+      if (/^image\/(jpeg|png|webp)$/.test(f.type)) { const im = new Image(); im.src = URL.createObjectURL(f); im.loading = "lazy"; im.alt = ""; b.appendChild(im); }
       else { b.classList.add("raw"); b.innerHTML = `<span>RAW</span><small>${f.name}</small>`; }
       b.onclick = () => app().openFromRoll(gal, gal.indexOf(f));
       grid.prepend(b);
@@ -529,28 +523,7 @@
     $("galEmpty").hidden = gal.length > 0;
     if (gal.length) $("galGrid").hidden = false;
     $("galCount").textContent = gal.length ? `${gal.length} foto${gal.length > 1 ? "s" : ""}` : "";
-    $("galMore").hidden = !gal.length;
-  }
-  // la app nativa avisa con las fotos elegidas; se leen una por una (RAW incluido)
-  window.JayPGallery = {
-    async picked(arr) {
-      const msg = $("galEmpty").querySelector(".dz-msg");
-      for (let i = 0; i < arr.length; i++) {
-        const p = arr[i];
-        if (msg) msg.textContent = `Cargando ${i + 1} de ${arr.length}…`;
-        try {
-          const r = await fetch("jayp-photo://asset?id=" + encodeURIComponent(p.id)); if (!r.ok) throw new Error(r.status);
-          const b = await r.blob();
-          addToGallery([new File([b], p.name, { type: b.type, lastModified: Math.round(p.t) })]);
-        } catch (e) { console.warn("No se pudo leer", p.name, e); }
-      }
-      if (msg) msg.textContent = "";
-    },
   };
-  // botón fijo abajo para sumar más fotos (antes solo estaba el "+" arriba a la izquierda)
-  const more = document.createElement("button"); more.type = "button"; more.id = "galMore"; more.className = "gal-more"; more.hidden = true;
-  more.innerHTML = "<b>+</b> Más fotos"; more.onclick = () => $("linkGallery").click();
-  document.querySelector('.home-view[data-view="galeria"]').appendChild(more);
   document.querySelectorAll(".home-tabs button").forEach((t) => (t.onclick = () => showView(t.dataset.h)));
   function showView(v) {
     document.querySelectorAll(".home-tabs button").forEach((t) => t.classList.toggle("active", t.dataset.h === v));

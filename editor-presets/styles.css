@@ -527,9 +527,3 @@ input[type=range].trk-temp::-webkit-slider-thumb, input[type=range].trk-tint::-w
 .live-auto[hidden] { display:none; }
 .live-auto input { width:22px; height:22px; accent-color:#c8f542; flex:none; }
 .live-auto span { display:flex; flex-direction:column; } .live-auto small { color:#999; font-size:12px; }
-
-/* Galería: botón fijo abajo para sumar más fotos */
-.gal-more { position:fixed; left:50%; transform:translateX(-50%); bottom:calc(76px + env(safe-area-inset-bottom)); z-index:49; border:0; border-radius:999px; padding:12px 22px; background:var(--accent); color:var(--on-accent); font-weight:700; font-size:15px; box-shadow:0 6px 20px rgba(0,0,0,.5); }
-.gal-more b { font-size:18px; margin-right:4px; }
-.gal-more[hidden], .home-view[hidden] .gal-more, #editor:not([hidden]) ~ * .gal-more { display:none !important; }
-#galGrid { padding-bottom:70px; }
