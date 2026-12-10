@@ -381,6 +381,7 @@
    *  EdgeBlurSpin    0…100  0 = solo zoom (hacia afuera), 100 = solo giro; en medio = espiral
    *  EdgeBlurCenterY -50…50 mueve el centro nítido (negativo = más arriba → se desenfoca más el borde de abajo)
    */
+  const mirror = (v, n) => { if (v < 0) v = -v - 1; if (v >= n) v = 2 * n - v - 1; return v < 0 ? 0 : v >= n ? n - 1 : v; };
   function spiralEdgeBlur(imageData, lr) {
     const g = (k, d = 0) => (lr[k] === undefined ? d : lr[k]);
     const { width: w, height: h, data } = imageData;
@@ -412,8 +413,8 @@
             wk = Math.pow(decay, copy);
           } else t = k / (S - 1) - 0.5;
           const a = a0 + t * ang, rr = r * (1 + t * zm);
-          const px = Math.round(cx + Math.cos(a) * rr), py = Math.round(cy + Math.sin(a) * rr);
-          if (px < 0 || py < 0 || px >= w || py >= h) continue;
+          // fuera de la foto: se refleja en el borde (antes se descartaba y los bordes quedaban dañados)
+          const px = mirror(Math.round(cx + Math.cos(a) * rr), w), py = mirror(Math.round(cy + Math.sin(a) * rr), h);
           const j = (py * w + px) * 4;
           ar += src[j] * wk; ag += src[j + 1] * wk; ab += src[j + 2] * wk; an += wk;
           if (echo) {

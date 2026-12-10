@@ -9,6 +9,7 @@ struct JayPApp: App {
     var body: some Scene {
         WindowGroup {
             WebContainer()
+                .ignoresSafeArea()   // la página ocupa toda la pantalla; ella misma respeta el notch y la barra de abajo
                 .background(Color.black.ignoresSafeArea())
                 .preferredColorScheme(.dark)
                 .overlay(alignment: .top) {
