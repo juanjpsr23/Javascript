@@ -5,7 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=74" />
+  <link rel="stylesheet" href="styles.css?v=75" />
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="JayP">
 </head>
 <body>
   <!-- ===== Inicio: galería y creadores ===== -->
@@ -300,15 +306,16 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=74"></script>
-  <script src="presets.js?v=74"></script>
-  <script src="raw.js?v=74"></script>
-  <script src="lightroom.js?v=74"></script>
-  <script src="app.js?v=74"></script>
-  <script src="admin.js?v=74"></script>
-  <script src="cameras.js?v=74"></script>
-  <script src="extras.js?v=74"></script>
-  <script src="live.js?v=74"></script>
-  <script src="deliver.js?v=74"></script>
+  <script src="icons.js?v=75"></script>
+  <script src="presets.js?v=75"></script>
+  <script src="raw.js?v=75"></script>
+  <script src="lightroom.js?v=75"></script>
+  <script src="app.js?v=75"></script>
+  <script src="admin.js?v=75"></script>
+  <script src="cameras.js?v=75"></script>
+  <script src="extras.js?v=75"></script>
+  <script src="live.js?v=75"></script>
+  <script src="deliver.js?v=75"></script>
+  <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>
