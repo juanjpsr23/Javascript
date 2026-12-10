@@ -1,6 +1,7 @@
 import SwiftUI
 import WebKit
 import Photos
+import PhotosUI
 
 // La app carga el mismo JayP de GitHub Pages: todo lo del editor se actualiza solo, sin pasar por Xcode.
 let APP_URL = URL(string: "https://juanjpsr23.github.io/Javascript/editor-presets/?app=1")!
@@ -26,6 +27,7 @@ struct WebContainer: UIViewRepresentable {
         wv.uiDelegate = c
         if #available(iOS 16.4, *) { wv.isInspectable = true }   // depurar desde Safari del Mac
         c.web = wv
+        TetherBridge.shared.web = wv
         c.photos.onNew = { [weak c] list in c?.send("newPhotos", list) }
         c.photos.onDenied = { [weak c] in c?.send("denied", [] as [Any]) }
         wv.load(URLRequest(url: APP_URL))
@@ -34,7 +36,7 @@ struct WebContainer: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate {
+    final class Coordinator: NSObject, WKNavigationDelegate, WKUIDelegate, WKScriptMessageHandler, WKDownloadDelegate, PHPickerViewControllerDelegate {
         weak var web: WKWebView?
         let photos = PhotoBridge()
         private var downloads: [ObjectIdentifier: URL] = [:]
@@ -45,6 +47,7 @@ struct WebContainer: UIViewRepresentable {
             switch cmd {
             case "watch": photos.start()
             case "stop": photos.stop()
+            case "pickGallery": pickGallery()
             default: break
             }
         }
@@ -76,6 +79,49 @@ struct WebContainer: UIViewRepresentable {
 
         func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) { download.delegate = self }
         func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) { download.delegate = self }
+
+        // ---- Galería: selector de Fotos con varias a la vez (trae el RAW original) ----
+        func pickGallery() {
+            PHPhotoLibrary.requestAuthorization(for: .readWrite) { st in
+                DispatchQueue.main.async {
+                    guard st == .authorized || st == .limited else {
+                        let a = UIAlertController(title: "Acceso a Fotos", message: "Para abrir tu galería, permite el acceso a todas las fotos en Ajustes › JayP › Fotos.", preferredStyle: .alert)
+                        a.addAction(UIAlertAction(title: "Ahora no", style: .cancel))
+                        a.addAction(UIAlertAction(title: "Abrir Ajustes", style: .default) { _ in
+                            if let u = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(u) } })
+                        self.present(a); return
+                    }
+                    var cfg = PHPickerConfiguration(photoLibrary: .shared())
+                    cfg.filter = .images
+                    cfg.selectionLimit = 0                       // sin límite
+                    cfg.selection = .ordered
+                    cfg.preferredAssetRepresentationMode = .current   // sin convertir: el RAW llega como RAW
+                    let picker = PHPickerViewController(configuration: cfg)
+                    picker.delegate = self
+                    self.present(picker)
+                }
+            }
+        }
+
+        func picker(_ picker: PHPickerViewController, didFinishPicking results: [PHPickerResult]) {
+            picker.dismiss(animated: true)
+            let ids = results.compactMap { $0.assetIdentifier }
+            guard !ids.isEmpty else { return }
+            let assets = PHAsset.fetchAssets(withLocalIdentifiers: ids, options: nil)
+            var byId: [String: PHAsset] = [:]
+            assets.enumerateObjects { a, _, _ in byId[a.localIdentifier] = a }
+            let list: [[String: Any]] = ids.compactMap { id in
+                guard let a = byId[id] else { return nil }
+                return ["id": id, "name": PhotoBridge.best(a)?.originalFilename ?? "foto.jpg",
+                        "t": (a.creationDate ?? Date()).timeIntervalSince1970 * 1000]
+            }
+            if list.count < ids.count {
+                let a = UIAlertController(title: nil, message: "Algunas fotos no se pudieron abrir. Permite el acceso a todas las fotos en Ajustes › JayP › Fotos.", preferredStyle: .alert)
+                a.addAction(UIAlertAction(title: "OK", style: .default)); present(a)
+            }
+            guard let data = try? JSONSerialization.data(withJSONObject: list), let json = String(data: data, encoding: .utf8) else { return }
+            web?.evaluateJavaScript("window.JayPGallery && JayPGallery.picked(\(json))", completionHandler: nil)
+        }
 
         // ventanas nuevas (target=_blank / window.open) → Safari
         func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
@@ -114,7 +160,7 @@ struct WebContainer: UIViewRepresentable {
         }
 
         // ---- alert / confirm / prompt (WKWebView no los muestra solo) ----
-        private func present(_ a: UIAlertController) {
+        private func present(_ a: UIViewController) {
             guard let vc = web?.window?.rootViewController else { return }
             (vc.presentedViewController ?? vc).present(a, animated: true)
         }

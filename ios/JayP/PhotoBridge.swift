@@ -37,7 +37,7 @@ final class PhotoBridge: NSObject, PHPhotoLibraryChangeObserver, WKURLSchemeHand
         DispatchQueue.main.async {
             guard let cur = self.all, let d = change.changeDetails(for: cur) else { return }
             self.all = d.fetchResultAfterChanges
-            let list: [[String: Any]] = d.insertedObjects.map { a in
+            let list: [[String: Any]] = d.insertedObjects.filter { !TetherBridge.shared.isOwnAsset($0.localIdentifier) }.map { a in
                 let r = Self.best(a)
                 return ["id": a.localIdentifier,
                         "name": r?.originalFilename ?? "foto.jpg",
@@ -56,6 +56,22 @@ final class PhotoBridge: NSObject, PHPhotoLibraryChangeObserver, WKURLSchemeHand
 
     // ---- jayp-photo://asset?id=… → bytes del archivo original ----
     func webView(_ webView: WKWebView, start task: WKURLSchemeTask) {
+        if let url = task.request.url,
+           let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value,
+           let file = TetherBridge.shared.fileURL(forTetherID: id) {
+            let key = ObjectIdentifier(task)
+            DispatchQueue.global(qos: .userInitiated).async {
+                let data = (try? Data(contentsOf: file)) ?? Data()
+                DispatchQueue.main.async {
+                    guard !self.stopped.contains(key) else { self.stopped.remove(key); return }
+                    let mime = UTType(filenameExtension: file.pathExtension)?.preferredMIMEType ?? "application/octet-stream"
+                    let resp = HTTPURLResponse(url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: [
+                        "Content-Type": mime, "Content-Length": String(data.count), "Access-Control-Allow-Origin": "*"])!
+                    task.didReceive(resp); task.didReceive(data); task.didFinish()
+                }
+            }
+            return
+        }
         guard let url = task.request.url,
               let id = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems?.first(where: { $0.name == "id" })?.value,
               let asset = PHAsset.fetchAssets(withLocalIdentifiers: [id], options: nil).firstObject,
