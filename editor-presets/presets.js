@@ -245,5 +245,9 @@ window.PRESETS = [
       "PostCropVignetteFeather": 70,
       "WhiteBalance": "Custom"
     }
-  }
+  },
+  {"id": "lut-nocturna", "name": "Visión Nocturna", "category": "LUTs JayP", "lut": "luts/nocturna.cube"},
+  {"id": "lut-vintage-cocina", "name": "Vintage Cocina", "category": "LUTs JayP", "lut": "luts/vintage_cocina.cube"},
+  {"id": "lut-show-omar-courts", "name": "Show Omar Courts", "category": "LUTs JayP", "lut": "luts/show_omar_courts.cube"},
+  {"id": "lut-street-fighters-flash", "name": "Street Fighters Flash", "category": "LUTs JayP", "lut": "luts/street_fighters_flash.cube"}
 ];
