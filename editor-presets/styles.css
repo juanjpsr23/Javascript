@@ -628,3 +628,8 @@ input[type=range].trk-temp::-webkit-slider-thumb, input[type=range].trk-tint::-w
 .cm-chips { display:flex; flex-wrap:wrap; gap:6px; }
 .cm-chips span { font-size:12.5px; background:rgba(255,255,255,.08); padding:5px 10px; border-radius:999px; }
 .cm-del { color:#ff6b6b; margin-top:2px; }
+
+/* El panel solo reserva altura fija en Ajustes (para que la foto no salte al cambiar de categoría).
+   En Recortar, Presets/LUTs y Efectos/Texturas se ajusta a su contenido y la foto queda más grande. */
+.sheet { min-height:0; }
+.sheet:has(.pane[data-pane="ajustes"]:not([hidden])) { min-height:252px; }
