@@ -538,7 +538,7 @@
 
   // =================== CÁMARA VINTAGE ===================
   // vista previa en vivo con el look real de la cámara elegida; al disparar: solo exposición y balance de blancos
-  let camStream = null, camFacing = "environment", camKey = "desechable", camRaf = 0, camRaw = null;
+  let camStream = null, camFacing = "environment", camKey = "polaroid", camRaf = 0, camRaw = null;
   const mkC = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
   function camStop() { cancelAnimationFrame(camRaf); if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
     $("camShutter").hidden = $("camFlip").hidden = true; $("camStart").hidden = false; }
@@ -558,7 +558,8 @@
       $("camMsg").textContent = ""; $("camStart").hidden = true; $("camShutter").hidden = $("camFlip").hidden = false; liveLoop();
     } catch (e) { $("camMsg").textContent = "No se pudo abrir la cámara aquí. Usa el botón 📷 para tomar la foto con la cámara del teléfono."; }
   }
-  const camPick = (k) => { camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name}`;
+  const camPick = (k) => { camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name} · ${C.note}`;
+    $("camSigBox").hidden = k !== "polaroid";
     document.querySelectorAll("#camList .chip").forEach((b) => b.classList.toggle("active", b.dataset.k === k)); if (!camStream) camSample(); };
   // sin cámara abierta: muestra cómo se ve la cámara elegida sobre una foto de ejemplo
   const sample = new Image(); sample.src = "cam-sample.jpg";
@@ -568,6 +569,10 @@
     const dev = VintageCams.develop(c, camKey), out = $("camLive"); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); }
   Object.entries(VintageCams.CAMS).forEach(([k, C]) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.k = k;
     b.innerHTML = `<span>${C.icon}</span>${C.name}`; b.onclick = () => camPick(k); $("camList").appendChild(b); });
+  // firma de la Polaroid: se escribe una vez y sale en todas las fotos
+  $("camSig").value = VintageCams.getSig();
+  $("camSig").addEventListener("input", () => { VintageCams.setSig($("camSig").value); if (!$("camResult").hidden) { clearTimeout(resT); resT = setTimeout(showResult, 120); } else if (!camStream) camSample(); });
+  VintageCams.fontReady.then(() => { if (!camStream && $("camResult").hidden) camSample(); else if (!$("camResult").hidden) showResult(); });
   camPick(camKey);
   // ---- resultado: solo exposición y balance de blancos ----
   function adjusted(src, maxSide) {
@@ -590,14 +595,18 @@
   ["camExp", "camWb"].forEach((id) => $(id).addEventListener("input", (e) => { $(id + "Out").textContent = e.target.value; window.fillSlider && window.fillSlider(e.target);
     clearTimeout(resT); resT = setTimeout(showResult, 60); }));
   $("camAgain").onclick = () => { $("camResult").hidden = true; $("camShoot").hidden = false; camRaw = null; camStart(); };
-  $("camSave").onclick = () => { const dev = adjusted(camRaw, 4000);
+  $("camSave").onclick = async () => { const dev = await VintageCams.finalize(adjusted(camRaw, 4000), camKey);
     dev.toBlob((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${camKey}-${Date.now()}.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, "image/jpeg", 0.95); };
   $("camStart").onclick = camStart;
   $("camFlip").onclick = () => { camFacing = camFacing === "environment" ? "user" : "environment"; camStart(); };
-  $("camShutter").onclick = () => {
+  // Polaroid: flash siempre activo (linterna del teléfono si se puede + destello en pantalla)
+  const torch = async (on) => { try { const t = camStream && camStream.getVideoTracks()[0]; if (t && t.getCapabilities && t.getCapabilities().torch) await t.applyConstraints({ advanced: [{ torch: on }] }); } catch (e) {} };
+  $("camShutter").onclick = async () => {
+    if (camKey === "polaroid") { await torch(true); await new Promise((r) => setTimeout(r, 220)); }
     const v = $("camVideo"), c = mkC(v.videoWidth, v.videoHeight), g = c.getContext("2d");
     if (camFacing === "user") { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(v, 0, 0);
     document.body.classList.add("cam-flash"); setTimeout(() => document.body.classList.remove("cam-flash"), 180);
+    if (camKey === "polaroid") torch(false);
     toResult(c);
   };
   $("camInput").onchange = (e) => { const f = e.target.files[0]; e.target.value = ""; if (!f) return;

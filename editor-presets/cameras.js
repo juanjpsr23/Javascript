@@ -1,57 +1,174 @@
-// Cámaras vintage: simulan el color y la textura de cámaras antiguas (se "revela" al tomar la foto)
+// Cámaras vintage: el look se "revela" al tomar la foto (y se ve en vivo mientras apuntas).
+// Por ahora solo dos, hechas con calma:
+//  • Polaroid 600: cuadrada 79×79 mm en marco 88×107 mm, flash directo siempre activo, negros levantados
+//    con sombras cian, luces cremosas, poca nitidez, bordes químicos y firma a mano tipo Sharpie.
+//  • Celular 2008: 2 MP en 4:3, poco rango dinámico (luces quemadas, sombras sucias), ruido de color
+//    a manchas, color corrido (submuestreo de croma), sobre‑enfoque con halos, dominante amarilla.
 (function () {
   const clamp = (v) => (v < 0 ? 0 : v > 255 ? 255 : v);
-  const curve = (pts) => { const t = new Uint8ClampedArray(256); for (let i = 0; i < 256; i++) { const x = i / 255; let k = 0;
+  const curve = (pts) => { const t = new Float32Array(256); for (let i = 0; i < 256; i++) { const x = i / 255; let k = 0;
     while (k < pts.length - 2 && x > pts[k + 1][0]) k++; const [x0, y0] = pts[k], [x1, y1] = pts[k + 1]; const u = (x - x0) / (x1 - x0 || 1);
     t[i] = 255 * (y0 + (y1 - y0) * (u * u * (3 - 2 * u))); } return t; };
-  // r,g,b: curvas por canal · sat: saturación · grain: grano · vig: viñeta · extra: textura propia
+  const mk = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  // ruido estable por píxel (para que la vista en vivo no "hierva" demasiado)
+  let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
+
+  const SIG_KEY = "jayp-cam-signature";
+  const getSig = () => localStorage.getItem(SIG_KEY) ?? "JayP";
+  const setSig = (t) => localStorage.setItem(SIG_KEY, t);
+  // letra a mano, trazo de marcador: la de Google Fonts si cargó; si no, las de iPhone (Bradley Hand)
+  const SIG_FONT = '"Homemade Apple", "Bradley Hand", "Snell Roundhand", "Segoe Script", cursive';
+
   const CAMS = {
-    desechable: { name: "Desechable 35mm", icon: "📸", css: "sepia(.18) saturate(1.35) contrast(1.12) brightness(1.05)",
-      r: [[0, .06], [.5, .55], [1, 1]], g: [[0, .05], [.5, .52], [1, .97]], b: [[0, .1], [.5, .46], [1, .86]], sat: 1.25, grain: 22, vig: .45, flash: true, date: true },
-    instantanea: { name: "Instantánea", icon: "🟨", css: "sepia(.22) saturate(.85) contrast(.92) brightness(1.08)",
-      r: [[0, .12], [.5, .56], [1, .97]], g: [[0, .1], [.5, .53], [1, .95]], b: [[0, .16], [.5, .5], [1, .85]], sat: .82, grain: 10, vig: .35, frame: true },
-    compacta90: { name: "Compacta 90s", icon: "🎞", css: "saturate(1.15) contrast(1.05) hue-rotate(-6deg)",
-      r: [[0, .04], [.5, .52], [1, .98]], g: [[0, .07], [.5, .53], [1, .96]], b: [[0, .05], [.5, .47], [1, .9]], sat: 1.1, grain: 16, vig: .3, date: true, leak: true },
-    camcorder: { name: "Videocámara", icon: "📼", css: "saturate(1.4) contrast(1.15) blur(.4px)",
-      r: [[0, .05], [.5, .5], [1, 1]], g: [[0, .03], [.5, .5], [1, .98]], b: [[0, .08], [.5, .52], [1, 1]], sat: 1.35, grain: 8, vig: .2, vhs: true },
-    cajabn: { name: "Caja B&N", icon: "⬛", css: "grayscale(1) contrast(1.25) brightness(.95)",
-      r: [[0, .03], [.3, .22], [.7, .78], [1, .96]], g: [[0, .03], [.3, .22], [.7, .78], [1, .96]], b: [[0, .03], [.3, .22], [.7, .78], [1, .96]], sat: 0, grain: 30, vig: .6 },
+    polaroid: { name: "Polaroid 600", icon: "⬜", note: "Flash siempre activo · firma abajo" },
+    cel2008: { name: "Celular 2008", icon: "📱", note: "2 MP · 4:3 · como un celular de 2008" },
   };
-  function develop(canvas, key) {
-    const C = CAMS[key], w = canvas.width, h = canvas.height, g = canvas.getContext("2d", { willReadFrequently: true });
-    const id = g.getImageData(0, 0, w, h), d = id.data, R = curve(C.r), G = curve(C.g), B = curve(C.b);
-    const cx = w / 2, cy = h / 2, md = Math.hypot(cx, cy), gs = C.grain * (Math.max(w, h) / 2000);
-    for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i += 4) {
-      let r = R[d[i]], gg = G[d[i + 1]], b = B[d[i + 2]];
-      const l = 0.3 * r + 0.59 * gg + 0.11 * b; r = l + (r - l) * C.sat; gg = l + (gg - l) * C.sat; b = l + (b - l) * C.sat;
-      const dd = Math.hypot(x - cx, y - cy) / md, v = 1 - C.vig * Math.pow(dd, 2.2);
-      const n = (Math.random() - 0.5) * gs * (1.2 - l / 255);
-      if (C.flash) { const f = 1 + 0.18 * (1 - dd); r *= f; gg *= f; b *= f; }
+
+  // ---------------- POLAROID ----------------
+  const PR = curve([[0, .13], [.18, .24], [.5, .55], [.82, .86], [1, .96]]);
+  const PG = curve([[0, .14], [.18, .25], [.5, .53], [.82, .85], [1, .95]]);
+  const PB = curve([[0, .2], [.18, .29], [.5, .5], [.82, .78], [1, .86]]);
+  function polaroid(src, opts) {
+    const live = opts && opts.live;
+    // 1) recorte cuadrado centrado
+    const s = Math.min(src.width, src.height), S = live ? s : Math.min(s, 2400);
+    const img = mk(S, S), g = img.getContext("2d", { willReadFrequently: true });
+    g.filter = `blur(${(S / 1000) * 0.7}px)`;   // lente plástica de poca nitidez
+    g.drawImage(src, (src.width - s) / 2, (src.height - s) / 2, s, s, 0, 0, S, S); g.filter = "none";
+    const id = g.getImageData(0, 0, S, S), d = id.data, c = S / 2, md = Math.hypot(c, c);
+    seed = 7; const gs = 9 * (S / 1000);
+    for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i += 4) {
+      const dd = Math.hypot(x - c, y - c * 0.92) / md;
+      // 2) flash directo: el centro (el sujeto) se ilumina fuerte y el fondo cae a oscuro
+      const fl = 1.42 * Math.exp(-dd * dd * 2.4) + 0.36;
+      let r = d[i] * fl, gg = d[i + 1] * fl, b = d[i + 2] * fl;
+      r = PR[clamp(r) | 0]; gg = PG[clamp(gg) | 0]; b = PB[clamp(b) | 0];
+      // 3) color de película: menos saturación, verdes apagados, luces cálidas‑cremosas, sombras cian
+      const l = 0.3 * r + 0.59 * gg + 0.11 * b, sat = 0.78;
+      r = l + (r - l) * sat; gg = l + (gg - l) * (sat - 0.06); b = l + (b - l) * sat;
+      const hi = Math.max(0, (l - 150) / 105); r += 10 * hi; gg += 6 * hi; b -= 8 * hi;
+      const lo = Math.max(0, (110 - l) / 110); r -= 13 * lo; gg += 3 * lo; b += 10 * lo;
+      // 4) viñeta y bordes químicos (más oscuros e irregulares cerca del marco)
+      const edge = Math.min(x, y, S - 1 - x, S - 1 - y) / S;
+      const chem = edge < 0.035 ? 0.8 + 0.2 * (edge / 0.035) + (rnd() - 0.5) * 0.06 : 1;
+      const v = (1 - 0.32 * Math.pow(dd, 2.4)) * chem;
+      const n = (rnd() - 0.5) * gs * (1.3 - l / 255);
       d[i] = clamp(r * v + n); d[i + 1] = clamp(gg * v + n); d[i + 2] = clamp(b * v + n);
     }
-    if (C.vhs) {   // separación de color y líneas de video
-      const src = d.slice(), sh = Math.max(2, Math.round(w / 400)) * 4;
-      for (let y = 0; y < h; y++) for (let x = 0, i = y * w * 4; x < w; x++, i += 4) {
-        d[i] = src[Math.min(i + sh, (y + 1) * w * 4 - 4)]; if ((y >> 1) % 2) { d[i] *= .9; d[i + 1] *= .9; d[i + 2] *= .9; } }
-    }
     g.putImageData(id, 0, 0);
-    const S = Math.max(w, h) / 1000;
-    if (C.leak) { const lg = g.createRadialGradient(w * 1.02, h * .15, 0, w * 1.02, h * .15, w * .7);
-      lg.addColorStop(0, "rgba(255,120,40,.55)"); lg.addColorStop(.5, "rgba(255,60,30,.18)"); lg.addColorStop(1, "rgba(255,60,30,0)");
-      g.globalCompositeOperation = "screen"; g.fillStyle = lg; g.fillRect(0, 0, w, h); g.globalCompositeOperation = "source-over"; }
-    if (C.date || C.vhs) {
-      const t = new Date(), p = (n) => String(n).padStart(2, "0");
-      const txt = C.vhs ? `▶ PLAY   ${p(t.getHours())}:${p(t.getMinutes())}` : `'${String(t.getFullYear()).slice(2)} ${p(t.getMonth() + 1)} ${p(t.getDate())}`;
-      g.font = `bold ${Math.round(34 * S)}px "Courier New", monospace`; g.textAlign = "right";
-      g.shadowColor = C.vhs ? "rgba(0,0,0,.6)" : "rgba(255,90,0,.9)"; g.shadowBlur = 8 * S;
-      g.fillStyle = C.vhs ? "rgba(255,255,255,.92)" : "rgba(255,150,40,.95)"; g.fillText(txt, w - 40 * S, h - 40 * S); g.shadowBlur = 0;
+    // 5) marco 88×107 mm con imagen 79×79: lados 4.5 mm, arriba 6 mm, abajo 22 mm
+    const side = Math.round(S * 4.5 / 79), top = Math.round(S * 6 / 79), bot = Math.round(S * 22 / 79);
+    const out = mk(S + 2 * side, S + top + bot), o = out.getContext("2d");
+    const pg = o.createLinearGradient(0, 0, out.width, out.height); pg.addColorStop(0, "#f6f4ee"); pg.addColorStop(1, "#ecE8df");
+    o.fillStyle = pg; o.fillRect(0, 0, out.width, out.height);
+    if (!live) {   // textura de papel
+      const pid = o.getImageData(0, 0, out.width, out.height), p = pid.data; seed = 3;
+      for (let i = 0; i < p.length; i += 4) { const n = (rnd() - 0.5) * 7; p[i] += n; p[i + 1] += n; p[i + 2] += n; }
+      o.putImageData(pid, 0, 0);
     }
-    if (C.frame) {   // marco blanco de foto instantánea (más ancho abajo)
-      const m = Math.round(Math.min(w, h) * .06), mb = m * 3.4, out = document.createElement("canvas");
-      out.width = w + 2 * m; out.height = h + m + mb; const o = out.getContext("2d");
-      o.fillStyle = "#f2efe6"; o.fillRect(0, 0, out.width, out.height); o.drawImage(canvas, m, m); return out;
-    }
-    return canvas;
+    o.fillStyle = "rgba(0,0,0,.18)"; o.fillRect(side - 1, top - 1, S + 2, S + 2);   // borde fino donde el químico toca el marco
+    o.drawImage(img, side, top);
+    // 6) firma a mano con marcador: en la parte blanca y cruzando un poco la foto
+    const text = (opts && opts.signature != null ? opts.signature : getSig()).trim();
+    if (text) sign(o, text, side, top, S, bot, out.width);
+    return out;
   }
-  window.VintageCams = { CAMS, develop };
+
+  function sign(o, text, side, top, S, bot, W) {
+    let px = Math.round(bot * 0.58);
+    o.save();
+    o.font = `${px}px ${SIG_FONT}`;
+    const maxW = S * 0.62; let w = o.measureText(text).width;
+    if (w > maxW) { px = Math.round(px * maxW / w); o.font = `${px}px ${SIG_FONT}`; w = o.measureText(text).width; }
+    // abajo a la derecha, ligeramente inclinada; la línea base queda en el blanco y las letras altas suben a la foto
+    const x = W - side - w - S * 0.06, y = top + S + bot * 0.26;
+    o.translate(x + w / 2, y); o.rotate(-0.07); o.translate(-w / 2, 0);
+    const ink = mk(Math.ceil(w + px * 2), Math.ceil(px * 2.4)), k = ink.getContext("2d");
+    k.font = `${px}px ${SIG_FONT}`; k.textBaseline = "alphabetic"; const bx = px, by = px * 1.55;
+    // trazo de marcador: relleno + contorno grueso redondeado, y una segunda pasada corrida = tinta acumulada
+    k.lineJoin = k.lineCap = "round"; k.fillStyle = k.strokeStyle = "#141318"; k.lineWidth = Math.max(1, px * 0.05);
+    k.fillText(text, bx, by); k.strokeText(text, bx, by);
+    k.globalAlpha = 0.35; k.fillText(text, bx + px * 0.012, by + px * 0.01); k.globalAlpha = 1;
+    // textura: la punta deja huecos y bordes secos (se borran puntitos al azar)
+    const iid = k.getImageData(0, 0, ink.width, ink.height), q = iid.data; seed = 11;
+    for (let i = 3; i < q.length; i += 4) if (q[i]) { const r = rnd(); q[i] = r < 0.05 ? q[i] * 0.35 : r < 0.25 ? q[i] * 0.82 : q[i]; }
+    k.putImageData(iid, 0, 0);
+    // la tinta se pega a la superficie: multiplicar sobre papel y foto (toma su textura), con un leve brillo
+    o.globalCompositeOperation = "multiply"; o.globalAlpha = 0.93; o.drawImage(ink, -bx, -by);
+    o.globalCompositeOperation = "screen"; o.globalAlpha = 0.07; o.drawImage(ink, -bx + px * 0.02, -by - px * 0.03);
+    o.restore();
+  }
+
+  // ---------------- CELULAR 2008 ----------------
+  const CR = curve([[0, .04], [.12, .07], [.45, .5], [.78, .93], [.86, 1], [1, 1]]);
+  const CG = curve([[0, .05], [.12, .08], [.45, .52], [.78, .95], [.86, 1], [1, 1]]);
+  const CB = curve([[0, .05], [.12, .07], [.45, .45], [.78, .86], [.86, .93], [1, .96]]);
+  function cel2008(src, opts) {
+    const live = opts && opts.live;
+    // 1) 4:3 a 2 MP (1600×1200) — o la mitad para la vista en vivo
+    const L = live ? 360 : 1600, landscape = src.width >= src.height;
+    const W = landscape ? L : Math.round(L * 3 / 4), H = landscape ? Math.round(L * 3 / 4) : L;
+    const k = Math.max(W / src.width, H / src.height);
+    // sensor diminuto: primero se ve borroso…
+    const soft = mk(W, H), sg = soft.getContext("2d", { willReadFrequently: true });
+    sg.filter = `blur(${W / 1600 * 1.1}px)`;
+    sg.drawImage(src, (W - src.width * k) / 2, (H - src.height * k) / 2, src.width * k, src.height * k); sg.filter = "none";
+    const base = sg.getImageData(0, 0, W, H).data;
+    // …y el procesador lo "arregla" con mucho enfoque (halos) — se calcula con un desenfoque fuerte
+    const bl = mk(W, H), bg = bl.getContext("2d", { willReadFrequently: true });
+    bg.filter = `blur(${W / 1600 * 2.4}px)`; bg.drawImage(soft, 0, 0); const blur = bg.getImageData(0, 0, W, H).data;
+    const id = sg.createImageData(W, H), d = id.data;
+    // ruido de color a manchas: rejilla gruesa interpolada (no grano fino)
+    const GS = Math.max(3, Math.round(W / 220)), gw = Math.ceil(W / GS) + 2, gh = Math.ceil(H / GS) + 2;
+    seed = 5; const nr = new Float32Array(gw * gh), nb = new Float32Array(gw * gh); for (let i = 0; i < nr.length; i++) { nr[i] = rnd() - .5; nb[i] = rnd() - .5; }
+    const noiseAt = (arr, x, y) => { const fx = x / GS, fy = y / GS, x0 = fx | 0, y0 = fy | 0, u = fx - x0, v = fy - y0;
+      return (arr[y0 * gw + x0] * (1 - u) + arr[y0 * gw + x0 + 1] * u) * (1 - v) + (arr[(y0 + 1) * gw + x0] * (1 - u) + arr[(y0 + 1) * gw + x0 + 1] * u) * v; };
+    const cx = W / 2, cy = H / 2, md = Math.hypot(cx, cy);
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+      let r = base[i] + 1.15 * (base[i] - blur[i]), gg = base[i + 1] + 1.15 * (base[i + 1] - blur[i + 1]), b = base[i + 2] + 1.15 * (base[i + 2] - blur[i + 2]);
+      r = CR[clamp(r) | 0]; gg = CG[clamp(gg) | 0]; b = CB[clamp(b) | 0];
+      const l = 0.3 * r + 0.59 * gg + 0.11 * b;
+      // balance automático corrido: amarillo‑verdoso de luz interior, rojos que se saturan de más
+      r = l + (r - l) * 1.12 + 4; gg = l + (gg - l) * 0.95 + 5; b = l + (b - l) * 0.9 - 9;
+      // ruido sucio en las sombras (luminancia + manchas de color)
+      const dark = Math.pow(1 - l / 255, 1.6), nl = (rnd() - 0.5) * 26 * dark;
+      const ncr = noiseAt(nr, x, y) * 34 * dark, ncb = noiseAt(nb, x, y) * 34 * dark;
+      // esquinas más oscuras y blandas del lente diminuto
+      const dd = Math.hypot(x - cx, y - cy) / md, v = 1 - 0.22 * Math.pow(dd, 2);
+      d[i] = clamp((r + nl + ncr) * v); d[i + 1] = clamp((gg + nl - (ncr + ncb) * 0.4) * v); d[i + 2] = clamp((b + nl + ncb) * v); d[i + 3] = 255;
+    }
+    // 2) color corrido: el color se promedia en bloques de 4×4 (JPEG de la época), la luz no
+    const B = live ? 2 : 4;
+    for (let by = 0; by < H; by += B) for (let bx = 0; bx < W; bx += B) {
+      let sr = 0, sgc = 0, sb = 0, n = 0;
+      for (let y = by; y < Math.min(H, by + B); y++) for (let x = bx; x < Math.min(W, bx + B); x++) { const i = (y * W + x) * 4; sr += d[i]; sgc += d[i + 1]; sb += d[i + 2]; n++; }
+      const ar = sr / n, ag = sgc / n, ab = sb / n, al = 0.3 * ar + 0.59 * ag + 0.11 * ab;
+      for (let y = by; y < Math.min(H, by + B); y++) for (let x = bx; x < Math.min(W, bx + B); x++) {
+        const i = (y * W + x) * 4, l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2];
+        d[i] = clamp(l + (ar - al)); d[i + 1] = clamp(l + (ag - al)); d[i + 2] = clamp(l + (ab - al)); }
+    }
+    sg.putImageData(id, 0, 0);
+    return soft;
+  }
+
+  function develop(canvas, key, opts) { return key === "cel2008" ? cel2008(canvas, opts) : polaroid(canvas, opts); }
+  // compresión JPEG de verdad (bloques), solo al guardar: dos pasadas a calidad baja
+  async function finalize(canvas, key) {
+    if (key !== "cel2008") return canvas;
+    let c = canvas;
+    for (const q of [0.45, 0.6]) {
+      const b = await new Promise((r) => c.toBlob(r, "image/jpeg", q)), im = await createImageBitmap(b);
+      const n = mk(im.width, im.height); n.getContext("2d").drawImage(im, 0, 0); c = n;
+    }
+    return c;
+  }
+  // carga la letra de firma (si hay internet); las fotos se vuelven a dibujar cuando esté lista
+  const fontReady = (async () => {
+    try {
+      if (!document.querySelector("link[data-sigfont]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.dataset.sigfont = "1";
+        l.href = "https://fonts.googleapis.com/css2?family=Homemade+Apple&display=swap"; document.head.appendChild(l); }
+      await document.fonts.load('60px "Homemade Apple"', "JayP");
+    } catch (e) {}
+  })();
+  window.VintageCams = { CAMS, develop, finalize, getSig, setSig, fontReady };
 })();

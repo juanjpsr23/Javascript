@@ -653,3 +653,20 @@ input[type=range].trk-temp::-webkit-slider-thumb, input[type=range].trk-tint::-w
 body.live-session .live-apply { display:block; }
 body.adjusting .live-apply { opacity:0; pointer-events:none; }
 .live-apply.done { background:#fff; }
+
+/* Cámara: firma de la Polaroid */
+.cam-sig { display:flex; align-items:center; gap:10px; margin:8px 0 4px; padding:8px 12px; border-radius:12px; background:#141414; border:1px solid #262626; }
+.cam-sig[hidden] { display:none; }
+.cam-sig span { font-size:13px; color:#aaa; white-space:nowrap; }
+.cam-sig input { flex:1; min-width:0; background:transparent; border:0; color:#fff; font-size:17px; font-family:"Homemade Apple","Bradley Hand",cursive; outline:none; }
+
+/* Creadores › Próximamente (hoja de ruta) */
+.cm-roadmap[hidden] { display:none; }
+.rm-box { display:flex; gap:12px; padding:14px; margin:0 0 10px; border-radius:16px; background:#141414; border:1px solid #242424; }
+.rm-ic { font-size:24px; line-height:1; flex:none; width:40px; height:40px; display:grid; place-items:center; border-radius:12px; background:#1e1e1e; }
+.rm-box b { font-size:15px; } .rm-box p { margin:4px 0 8px; font-size:13px; line-height:1.4; color:#aaa; }
+.rm-box em { font-style:normal; font-size:11px; padding:3px 8px; border-radius:8px; background:rgba(200,245,66,.12); color:#c8f542; }
+.cm-seg button { font-size:13px; }
+/* la Polaroid y el celular 2008 se ven completos (marco incluido), sin recortar */
+#camLive { object-fit:contain; background:#0b0b0c; }
+#camShoot .cam-badge { font-size:11px; max-width:calc(100% - 20px); }

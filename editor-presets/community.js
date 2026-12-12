@@ -64,7 +64,7 @@
   if (!view) return;
   // pestañas Creadores | Comunidad
   const seg = document.createElement("div"); seg.className = "cm-seg";
-  seg.innerHTML = '<button type="button" class="active" data-s="creadores">Creadores</button><button type="button" data-s="comunidad">Comunidad</button>';
+  seg.innerHTML = '<button type="button" class="active" data-s="creadores">Creadores</button><button type="button" data-s="comunidad">Comunidad</button><button type="button" data-s="pronto">Próximamente</button>';
   view.querySelector(".h-title").after(seg);
   const creatorsPart = [...view.children].filter((el) => el !== seg && !el.classList.contains("h-title"));
   const cm = document.createElement("div"); cm.className = "cm"; cm.hidden = true;
@@ -77,11 +77,24 @@
     <h3 class="cm-h">Explorar</h3>
     <div class="cm-soon">🌎 Aquí aparecerán los packs que publique la comunidad. <small>Publicar y comprar: próximamente.</small></div>`;
   view.appendChild(cm);
+  // Próximamente: hoja de ruta (guía de lo que sigue por programar)
+  const ROADMAP = [
+    { ic: "📰", t: "Red social · Feed", d: "Creadores y usuarios suben sus fotos; las publicaciones de cada persona aparecen en un feed.", tag: "Por programar" },
+    { ic: "🗂", t: "Perfil y portafolio", d: "Cada persona arma su portafolio fotográfico (y más adelante de video), ordenado por proyectos y estilos.", tag: "Por programar" },
+    { ic: "🔗", t: "Link de portafolio", d: "Un link para compartir que abre el portafolio aparte, sin necesitar la app.", tag: "Por programar" },
+    { ic: "🤝", t: "Contratación por ciudad", d: "Publica que necesitas a alguien para editar, tomar fotos o cubrir un evento. Los postulantes aparecen con su perfil y sus fotos; filtra por ciudad.", tag: "Por programar" },
+    { ic: "🎥", t: "Video · Celular como monitor", d: "La cámara por cable muestra su imagen en vivo en el celular, con LUTs y ayudas de previsualización. Por USB llega con poco retraso (no es cero, como un monitor HDMI).", tag: "Por probar" },
+    { ic: "🛒", t: "Venta de packs de LUTs", d: "Publicar y vender packs de la Comunidad (máx. $5), con pagos y cuentas.", tag: "Estructura lista" },
+  ];
+  const soon = document.createElement("div"); soon.className = "cm-roadmap"; soon.hidden = true;
+  soon.innerHTML = `<p class="dz-sub">Lo que viene en JayP.</p>` + ROADMAP.map((r) =>
+    `<div class="rm-box"><span class="rm-ic">${r.ic}</span><div><b>${r.t}</b><p>${r.d}</p><em>${r.tag}</em></div></div>`).join("");
+  view.appendChild(soon);
   seg.querySelectorAll("button").forEach((b) => (b.onclick = () => {
     seg.querySelectorAll("button").forEach((x) => x.classList.toggle("active", x === b));
-    const c = b.dataset.s === "comunidad";
-    cm.hidden = !c; creatorsPart.forEach((el) => (el.hidden = c));
-    if (c) render();
+    const s = b.dataset.s;
+    cm.hidden = s !== "comunidad"; soon.hidden = s !== "pronto"; creatorsPart.forEach((el) => (el.hidden = s !== "creadores"));
+    if (s === "comunidad") render();
   }));
 
   async function render() {
