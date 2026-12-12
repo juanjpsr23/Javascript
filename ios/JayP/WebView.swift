@@ -195,7 +195,7 @@ struct WebContainer: UIViewRepresentable {
         func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
             TetherBridge.shared.syncWeb()
             // registro: qué versión del editor cargó (se ve con devicectl --console)
-            webView.evaluateJavaScript("[(document.querySelector('script[src*=\"app.js\"]')||{}).src, !!navigator.serviceWorker && !!navigator.serviceWorker.controller, 'apply=' + !!document.getElementById('liveApply'), 'tabs=' + document.querySelectorAll('.live-tabs button').length, 'sheetMin=' + getComputedStyle(document.querySelector('.sheet')).minHeight].join(' | ')") { r, _ in
+            webView.evaluateJavaScript("[(document.querySelector('script[src*=\"app.js\"]')||{}).src, !!navigator.serviceWorker && !!navigator.serviceWorker.controller, 'apply=' + !!document.getElementById('liveApply'), 'tabs=' + document.querySelectorAll('.live-tabs button').length, 'sheetMin=' + getComputedStyle(document.querySelector('.sheet')).minHeight, 'camBox=' + !!document.getElementById('camOpenBox'), 'camJs=' + !!(window.VintageCams && VintageCams.getSigSize), 'extrasBlank=' + (document.querySelector('#camStart') ? document.querySelector('#camStart').className : 'none')].join(' | ')") { r, _ in
                 print("[JayP] editor cargado: \(r ?? "?")")
             }
         }
