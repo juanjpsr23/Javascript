@@ -25,6 +25,22 @@
   const setSigSize = (v) => localStorage.setItem(SIG_KEY + "-size", String(v));
   // letra a mano, trazo de marcador: la de Google Fonts si cargó; si no, las de iPhone (Bradley Hand)
   const SIG_FONT = '"Homemade Apple", "Bradley Hand", "Snell Roundhand", "Segoe Script", cursive';
+  // Letras a mano (Google Fonts): todas de trazo de marcador, entre corrida y caligráfica. k = tamaño relativo
+  const SIG_FONTS = { ha: ['"Homemade Apple"', 1], ny: ['"Nothing You Could Do"', 1.08], cb: ['"Caveat Brush"', 1.38], cg: ['"Covered By Your Grace"', 1.42], la: ['"La Belle Aurore"', 1.18] };
+  const fam = (f) => `${SIG_FONTS[f][0]}, ${SIG_FONT}`;
+  // 10 variantes de la misma firma: letra, giro de toda la firma y cómo cambia la primera letra (j = cuánto varía cada letra)
+  const SIG_VARS = [
+    { f: "ha", rot: -0.07 },                                                          // 0: la original, tal cual
+    { f: "ha", rot: -0.035, j: 1, sy: 1.38, sx: 0.92, fr: 0.07, dy: 0.1 },              // 1: primera letra larga
+    { f: "ha", rot: -0.11, j: 1, sy: 1.08, sx: 1.16, fr: -0.2, dy: -0.05 },             // 2: primera letra inclinada y ancha
+    { f: "ny", rot: -0.06, j: 0.6 },                                                   // 3
+    { f: "ny", rot: -0.1, j: 1, sy: 1.3, sx: 0.95, fr: 0.05, dy: 0.08 },               // 4
+    { f: "cb", rot: -0.05, j: 0.6 },                                                   // 5
+    { f: "cb", rot: -0.09, j: 1, sy: 1.2, sx: 1.08, fr: -0.15, dy: -0.04 },            // 6
+    { f: "cg", rot: -0.06, j: 0.7 },                                                   // 7
+    { f: "la", rot: -0.08, j: 0.5 },                                                   // 8
+    { f: "la", rot: -0.04, j: 1, sy: 1.35, sx: 0.94, fr: 0.08, dy: 0.1 },              // 9
+  ];
 
   const CAMS = {
     polaroid: { name: "Instantánea", icon: "⬜", note: "Flash siempre activo · firma abajo" },
@@ -60,7 +76,7 @@
     } else {
     const id = g.getImageData(0, 0, IW, IH), d = id.data, cx = IW / 2, cy = IH / 2, md = Math.hypot(cx, cy);
     seed = live ? 1 + ((Math.random() * 2147483645) | 0) : 7; const A = opts && opts.amount != null ? opts.amount : 1;
-    const gs = (film === "bn" ? 19 : ix ? 10 : 16) * (S / 1000);
+    const gs = (film === "bn" ? 24 : ix ? 10 : 16) * (S / 1000);   // B/N con un poco más de grano
     for (let y = 0, i = 0; y < IH; y++) for (let x = 0; x < IW; x++, i += 4) {
       const dd = Math.hypot(x - cx, y - cy * 0.92) / md;
       const or = d[i], og = d[i + 1], ob = d[i + 2];
@@ -125,31 +141,31 @@
   }
 
   function sign(o, text, side, top, IW, IH, bot, W, live, sv) {
-    sv = ((sv | 0) % 3 + 3) % 3;   // 3 variantes de la misma firma: 0 = la original
-    let px = Math.round(bot * 0.58 * getSigSize() / 100);
+    sv = ((sv | 0) % SIG_VARS.length + SIG_VARS.length) % SIG_VARS.length; const V = SIG_VARS[sv], FONT = fam(V.f);
+    let px = Math.round(bot * 0.58 * getSigSize() / 100 * SIG_FONTS[V.f][1]);
     o.save();
-    o.font = `${px}px ${SIG_FONT}`;
+    o.font = `${px}px ${FONT}`;
     const maxW = IW * 0.9; let w = o.measureText(text).width;
-    if (w > maxW) { px = Math.round(px * maxW / w); o.font = `${px}px ${SIG_FONT}`; w = o.measureText(text).width; }
+    if (w > maxW) { px = Math.round(px * maxW / w); o.font = `${px}px ${FONT}`; w = o.measureText(text).width; }
     // abajo a la derecha, ligeramente inclinada; la línea base queda en el blanco y las letras altas suben a la foto
     const x = Math.max(side, W - side - w - IW * 0.06), y = Math.min(top + IH + bot * 0.26, top + IH + bot - px * 0.42);   // las letras grandes suben más a la foto, sin salirse del marco
-    o.translate(x + w / 2, y); o.rotate([-0.07, -0.035, -0.11][sv]); o.translate(-w / 2, 0);
+    o.translate(x + w / 2, y); o.rotate(V.rot); o.translate(-w / 2, 0);
     const ink = live ? reuse("ink", Math.ceil(w + px * 2), Math.ceil(px * 2.4)) : mk(Math.ceil(w + px * 2), Math.ceil(px * 2.4)), k = ink.getContext("2d");
-    k.font = `${px}px ${SIG_FONT}`; k.textBaseline = "alphabetic"; const bx = px, by = px * 1.55;
+    k.font = `${px}px ${FONT}`; k.textBaseline = "alphabetic"; const bx = px, by = px * 1.55;
     // trazo de marcador: relleno + contorno grueso redondeado, y una segunda pasada corrida = tinta acumulada
     k.lineJoin = k.lineCap = "round"; k.fillStyle = k.strokeStyle = "#141318"; k.lineWidth = Math.max(1, px * 0.05);
     k.clearRect(0, 0, ink.width, ink.height);
-    if (!sv) { k.fillText(text, bx, by); k.strokeText(text, bx, by);
+    if (!V.j) { k.fillText(text, bx, by); k.strokeText(text, bx, by);
       k.globalAlpha = 0.35; k.fillText(text, bx + px * 0.012, by + px * 0.01); k.globalAlpha = 1; }
     else {
       // variante: letra por letra, cada una un poco distinta (altura, giro, línea base, presión);
       // la primera letra cambia más: v1 más larga y estirada hacia abajo, v2 más inclinada y ancha
-      seed = 40 + sv * 17; const chars = [...text]; let pre = "";
+      seed = 40 + sv * 17; const J = V.j, chars = [...text]; let pre = "";
       for (let n = 0; n < chars.length; n++) {
         const ch = chars[n], cx = bx + k.measureText(pre).width; pre += ch; if (ch === " ") continue;
-        const first = n === 0, j = (rnd() - 0.5);
-        const sy = first ? (sv === 1 ? 1.38 : 1.08) : 1 + j * 0.16, sx = first ? (sv === 1 ? 0.92 : 1.16) : 1 + (rnd() - 0.5) * 0.1;
-        const rot = first ? (sv === 1 ? 0.07 : -0.2) : (rnd() - 0.5) * 0.16, dy = first ? (sv === 1 ? px * 0.1 : -px * 0.05) : (rnd() - 0.5) * px * 0.12;
+        const first = n === 0 && V.sy, j = (rnd() - 0.5) * J;
+        const sy = first ? V.sy : 1 + j * 0.16, sx = first ? V.sx : 1 + (rnd() - 0.5) * 0.1 * J;
+        const rot = first ? V.fr : (rnd() - 0.5) * 0.16 * J, dy = first ? px * V.dy : (rnd() - 0.5) * px * 0.12 * J;
         k.save(); k.translate(cx, by + dy); k.rotate(rot); k.scale(sx, sy);
         k.lineWidth = Math.max(1, px * (0.042 + rnd() * 0.022));   // la presión del marcador cambia
         k.fillText(ch, 0, 0); k.strokeText(ch, 0, 0);
@@ -309,8 +325,8 @@
   const fontReady = (async () => {
     try {
       if (!document.querySelector("link[data-sigfont]")) { const l = document.createElement("link"); l.rel = "stylesheet"; l.dataset.sigfont = "1";
-        l.href = "https://fonts.googleapis.com/css2?family=Homemade+Apple&display=swap"; document.head.appendChild(l); }
-      await document.fonts.load('60px "Homemade Apple"', "JayP");
+        l.href = "https://fonts.googleapis.com/css2?family=Homemade+Apple&family=Nothing+You+Could+Do&family=Caveat+Brush&family=Covered+By+Your+Grace&family=La+Belle+Aurore&display=swap"; document.head.appendChild(l); }
+      await Promise.all(Object.values(SIG_FONTS).map(([f]) => document.fonts.load(`60px ${f}`, "JayP")));
     } catch (e) {}
   })();
   window.VintageCams = { CAMS, develop, finalize, getSig, setSig, fontReady, free, getSigSize, setSigSize };
