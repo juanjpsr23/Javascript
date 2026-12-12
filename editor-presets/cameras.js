@@ -138,6 +138,33 @@
     return out;
   }
 
+  // Trazo de Sharpie real: bordes un poco irregulares (la punta de fieltro no deja un borde limpio),
+  // vetas secas a lo largo del trazo y la tinta un poco más cargada donde el trazo es grueso.
+  function sharpie(k, W, H, px, sv) {
+    const id = k.getImageData(0, 0, W, H), q = id.data, N = W * H, A = new Float32Array(N), B = new Float32Array(N);
+    for (let i = 0; i < N; i++) A[i] = q[i * 4 + 3] / 255;
+    // 1) suavizar un poco el contorno (desenfoque de caja en la transparencia) para poder "morderlo" con ruido
+    const r = Math.max(1, Math.round(px * 0.014));
+    for (let y = 0; y < H; y++) { let acc = 0; const o = y * W; for (let x = -r; x < W; x++) { if (x + r < W) acc += A[o + x + r]; if (x - r - 1 >= 0) acc -= A[o + x - r - 1]; if (x >= 0) B[o + x] = acc / (2 * r + 1); } }
+    for (let x = 0; x < W; x++) { let acc = 0; for (let y = -r; y < H; y++) { if (y + r < H) acc += B[(y + r) * W + x]; if (y - r - 1 >= 0) acc -= B[(y - r - 1) * W + x]; if (y >= 0) A[y * W + x] = acc / (2 * r + 1); } }
+    // ruido suave (valor interpolado) con semilla propia de cada variante
+    const so = 13.7 * (sv + 1);
+    const h = (ix, iy) => { const t = Math.sin(ix * 127.1 + iy * 311.7 + so) * 43758.5453; return t - Math.floor(t); };
+    const vn = (x, y) => { const ix = Math.floor(x), iy = Math.floor(y), fx = x - ix, fy = y - iy, ux = fx * fx * (3 - 2 * fx), uy = fy * fy * (3 - 2 * fy);
+      const a = h(ix, iy), b = h(ix + 1, iy), c = h(ix, iy + 1), d = h(ix + 1, iy + 1); return a + (b - a) * ux + (c - a) * uy + (a - b - c + d) * ux * uy; };
+    const ce = px * 0.034, cf = px * 0.011, cs = px * 0.018;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i++) {
+      const a = A[i]; if (a < 0.03) { q[i * 4 + 3] = 0; continue; }
+      // 2) borde mordido: el umbral cambia con dos ruidos (ondas grandes + dientecitos finos)
+      const t = 0.5 + (vn(x / ce, y / ce) - 0.5) * 0.36 + (vn(x / cf, y / cf) - 0.5) * 0.24;
+      let al = Math.min(1, Math.max(0, (a - t + 0.07) / 0.14));
+      // 3) vetas secas: ruido estirado en el sentido del trazo (horizontal), más visibles hacia el borde
+      const st = vn(x / (cs * 6), y / cs), core = Math.min(1, a * 1.25);
+      al *= 1 - (1 - st) * 0.26 * (1.15 - core * 0.6);
+      q[i * 4] = 20; q[i * 4 + 1] = 19; q[i * 4 + 2] = 24; q[i * 4 + 3] = al * 255;
+    }
+    k.putImageData(id, 0, 0);
+  }
   function sign(o, text, side, top, IW, IH, bot, W, live, sv) {
     sv = ((sv | 0) % SIG_COUNT + SIG_COUNT) % SIG_COUNT;
     const bi = sv % SIG_BASE.length, sub = Math.floor(sv / SIG_BASE.length), V = SIG_BASE[bi], FONT = fam(V.f);
@@ -176,6 +203,7 @@
       }
     }
     // textura: la punta deja huecos y bordes secos (se borran puntitos al azar)
+    sharpie(k, ink.width, ink.height, px, sv);
     const iid = k.getImageData(0, 0, ink.width, ink.height), q = iid.data; seed = 11 + sv * 7;
     for (let i = 3; i < q.length; i += 4) if (q[i]) { const r = rnd(); q[i] = r < 0.05 ? q[i] * 0.35 : r < 0.25 ? q[i] * 0.82 : q[i]; }
     k.putImageData(iid, 0, 0);
