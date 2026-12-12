@@ -700,3 +700,5 @@ body.jayp-tether .live-monitor { display:grid; }
 .cam-row .cam-sig span { font-size:11.5px; }
 .cam-row .cam-sig-size input { height:20px; }
 #camShoot .cam-view { max-height:52dvh; }
+.cam-flip { display:grid; place-items:center; color:#fff; }
+.cam-flip[hidden] { display:none; }

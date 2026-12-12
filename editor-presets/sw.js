@@ -1,7 +1,7 @@
 // App instalable: funciona sin internet y se actualiza sola.
 // Código (html/js/css): primero internet (siempre la última versión), si no hay conexión → copia guardada.
 // Imágenes, texturas, LUTs y el revelador RAW: copia guardada (rápido), se refrescan en segundo plano.
-const CACHE = "jayp-v10";
+const CACHE = "jayp-v11";
 const CORE = ["./", "index.html", "styles.css", "app.js", "presets.js", "lightroom.js", "extras.js", "cameras.js", "raw.js", "icons.js", "live.js", "deliver.js", "community.js", "admin.js", "logo.png", "icon-192.png", "manifest.json"];
 self.addEventListener("install", (e) => { e.waitUntil(caches.open(CACHE).then((c) => c.addAll(CORE)).catch(() => {})); self.skipWaiting(); });
 self.addEventListener("activate", (e) => { e.waitUntil(self.clients.claim()); });

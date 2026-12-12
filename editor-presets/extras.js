@@ -582,16 +582,16 @@
   function adjusted(src, maxSide) {
     const f = Math.min(1, maxSide / Math.max(src.width, src.height)), c = mkC(Math.round(src.width * f), Math.round(src.height * f)), g = c.getContext("2d", { willReadFrequently: true });
     g.drawImage(src, 0, 0, c.width, c.height);
-    const e = Math.pow(2, +$("camExp").value / 70), t = +$("camWb").value / 100, kr = e * (1 + 0.18 * t), kg = e * (1 + 0.03 * t), kb = e * (1 - 0.2 * t);
-    if (e !== 1 || t) { const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
+    const e = 1, t = +$("camWb").value / 100, kr = e * (1 + 0.18 * t), kg = e * (1 + 0.03 * t), kb = e * (1 - 0.2 * t);
+    if (t) { const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
       for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * kr); d[i + 1] = Math.min(255, d[i + 1] * kg); d[i + 2] = Math.min(255, d[i + 2] * kb); }
       g.putImageData(id, 0, 0); }
-    const out = VintageCams.develop(c, camKey); if (out !== c) VintageCams.free(c); return out;
+    const out = VintageCams.develop(c, camKey, { amount: +$("camExp").value / 100 }); if (out !== c) VintageCams.free(c); return out;
   }
   let resT;
   function showResult() { const dev = adjusted(camRaw, 1200), out = $("camOut"); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); VintageCams.free(dev); }
   function toResult(raw) {
-    camRaw = raw; camStop(); $("camExp").value = 0; $("camWb").value = 0; $("camExpOut").textContent = $("camWbOut").textContent = "0";
+    camRaw = raw; camStop(); $("camExp").value = 100; $("camWb").value = 0; $("camExpOut").textContent = "100"; $("camWbOut").textContent = "0";
     window.fillSlider && (window.fillSlider($("camExp")), window.fillSlider($("camWb")));
     const C = VintageCams.CAMS[camKey]; $("camBadge2").textContent = `${C.icon} ${C.name}`;
     $("camShoot").hidden = true; $("camResult").hidden = false; showResult();

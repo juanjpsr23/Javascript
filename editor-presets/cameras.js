@@ -47,24 +47,29 @@
       gr.addColorStop(0, "#25292c"); gr.addColorStop(1, "#0b0c0e"); g.fillStyle = gr; g.fillRect(0, 0, S, S);
     } else {
     const id = g.getImageData(0, 0, S, S), d = id.data, c = S / 2, md = Math.hypot(c, c);
-    seed = 7; const gs = 9 * (S / 1000);
+    seed = 7; const gs = 16 * (S / 1000), A = opts && opts.amount != null ? opts.amount : 1;
     for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i += 4) {
       const dd = Math.hypot(x - c, y - c * 0.92) / md;
       // 2) flash directo: el centro (el sujeto) se ilumina fuerte y el fondo cae a oscuro
       const fl = 1.42 * Math.exp(-dd * dd * 2.4) + 0.36;
-      let r = d[i] * fl, gg = d[i + 1] * fl, b = d[i + 2] * fl;
+      const or = d[i], og = d[i + 1], ob = d[i + 2];
+      // piel (tonos naranja‑rosados): se protege para que no se vuelva gris ni cian
+      const sk = or > og && og > ob && or - ob > 14 ? Math.max(0, 1 - Math.abs((or - og) / (or - ob) - 0.42) / 0.33) * Math.min(1, (or - ob) / 40) : 0;
+      let r = or * fl, gg = og * fl, b = ob * fl;
       r = PR[clamp(r) | 0]; gg = PG[clamp(gg) | 0]; b = PB[clamp(b) | 0];
       // 3) color de película: menos saturación, verdes apagados, luces cálidas‑cremosas, sombras cian
-      const l = 0.3 * r + 0.59 * gg + 0.11 * b, sat = 0.78;
+      const l = 0.3 * r + 0.59 * gg + 0.11 * b, sat = 0.78 + 0.16 * sk;
       r = l + (r - l) * sat; gg = l + (gg - l) * (sat - 0.06); b = l + (b - l) * sat;
       const hi = Math.max(0, (l - 150) / 105); r += 10 * hi; gg += 6 * hi; b -= 8 * hi;
-      const lo = Math.max(0, (110 - l) / 110); r -= 13 * lo; gg += 3 * lo; b += 10 * lo;
+      const lo = Math.max(0, (110 - l) / 110) * (1 - 0.8 * sk); r -= 13 * lo; gg += 3 * lo; b += 10 * lo;
+      r += 6 * sk; gg += 2 * sk; b -= 4 * sk;   // piel cálida y viva, como la del flash sobre película
       // 4) viñeta y bordes químicos (más oscuros e irregulares cerca del marco)
       const edge = Math.min(x, y, S - 1 - x, S - 1 - y) / S;
       const chem = edge < 0.035 ? 0.8 + 0.2 * (edge / 0.035) + (rnd() - 0.5) * 0.06 : 1;
       const v = (1 - 0.32 * Math.pow(dd, 2.4)) * chem;
       const n = (rnd() - 0.5) * gs * (1.3 - l / 255);
-      d[i] = clamp(r * v + n); d[i + 1] = clamp(gg * v + n); d[i + 2] = clamp(b * v + n);
+      // intensidad del filtro: mezcla con la foto sin filtro
+      d[i] = clamp(or + (r * v + n - or) * A); d[i + 1] = clamp(og + (gg * v + n - og) * A); d[i + 2] = clamp(ob + (b * v + n - ob) * A);
     }
     g.putImageData(id, 0, 0);
     }
@@ -162,6 +167,12 @@
         d[i] = clamp(l + (ar - al)); d[i + 1] = clamp(l + (ag - al)); d[i + 2] = clamp(l + (ab - al)); }
     }
     sg.putImageData(id, 0, 0);
+    const A = opts && opts.amount != null ? opts.amount : 1;
+    if (A < 1) {   // intensidad del filtro: la foto sin filtro debajo, el filtro encima con transparencia
+      const plain = mk(W, H), pg = plain.getContext("2d");
+      pg.drawImage(src, (W - src.width * k) / 2, (H - src.height * k) / 2, src.width * k, src.height * k);
+      pg.globalAlpha = A; pg.drawImage(soft, 0, 0); sg.clearRect(0, 0, W, H); sg.drawImage(plain, 0, 0); free(plain);
+    }
     if (!live) free(bl);
     return soft;
   }
