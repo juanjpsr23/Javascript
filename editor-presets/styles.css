@@ -713,3 +713,13 @@ body.jayp-tether .live-monitor { display:grid; }
 .cam-rec { position:absolute; top:12px; right:12px; z-index:3; padding:5px 10px; border-radius:8px; background:rgba(0,0,0,.6); color:#ff3b30; font:700 13px/1 "Courier New", monospace; }
 .cam-rec b { color:#fff; font-weight:700; }
 .cam-rec[hidden] { display:none; }
+/* Cámara: disparador al centro, cambiar cámara a la izquierda y Foto | Video a la derecha */
+#camShoot .cam-ctrl { display:grid; grid-template-columns:1fr auto 1fr; gap:18px; }
+#camShoot .cam-flip { justify-self:end; grid-column:1; }
+#camShoot .cam-shutter { grid-column:2; }
+#camShoot .cam-mode { grid-column:3; justify-self:start; flex-direction:column; margin:0; padding:3px; border-radius:14px; gap:2px; }
+#camShoot .cam-mode button { padding:6px 12px; border-radius:11px; font-size:12px; }
+/* la pantalla de Cámara no se desplaza */
+html:has(.home-view[data-view="camara"]:not([hidden])), body:has(.home-view[data-view="camara"]:not([hidden])) { overflow:hidden; overscroll-behavior:none; height:100%; }
+.home-view[data-view="camara"] { touch-action:none; }
+.home-view[data-view="camara"] input, .home-view[data-view="camara"] button, .home-view[data-view="camara"] label { touch-action:manipulation; }

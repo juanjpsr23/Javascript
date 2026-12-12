@@ -47,7 +47,7 @@
       gr.addColorStop(0, "#25292c"); gr.addColorStop(1, "#0b0c0e"); g.fillStyle = gr; g.fillRect(0, 0, S, S);
     } else {
     const id = g.getImageData(0, 0, S, S), d = id.data, c = S / 2, md = Math.hypot(c, c);
-    seed = 7; const gs = 16 * (S / 1000), A = opts && opts.amount != null ? opts.amount : 1;
+    seed = live ? 1 + ((Math.random() * 2147483645) | 0) : 7; const gs = 16 * (S / 1000), A = opts && opts.amount != null ? opts.amount : 1;
     for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i += 4) {
       const dd = Math.hypot(x - c, y - c * 0.92) / md;
       // 2) flash directo: el centro (el sujeto) se ilumina fuerte y el fondo cae a oscuro
@@ -139,7 +139,7 @@
     const id = sg.createImageData(W, H), d = id.data;
     // ruido de color a manchas: rejilla gruesa interpolada (no grano fino)
     const GS = Math.max(3, Math.round(W / 220)), gw = Math.ceil(W / GS) + 2, gh = Math.ceil(H / GS) + 2;
-    seed = 5; const nr = new Float32Array(gw * gh), nb = new Float32Array(gw * gh); for (let i = 0; i < nr.length; i++) { nr[i] = rnd() - .5; nb[i] = rnd() - .5; }
+    seed = live ? 1 + ((Math.random() * 2147483645) | 0) : 5; const nr = new Float32Array(gw * gh), nb = new Float32Array(gw * gh); for (let i = 0; i < nr.length; i++) { nr[i] = rnd() - .5; nb[i] = rnd() - .5; }
     const noiseAt = (arr, x, y) => { const fx = x / GS, fy = y / GS, x0 = fx | 0, y0 = fy | 0, u = fx - x0, v = fy - y0;
       return (arr[y0 * gw + x0] * (1 - u) + arr[y0 * gw + x0 + 1] * u) * (1 - v) + (arr[(y0 + 1) * gw + x0] * (1 - u) + arr[(y0 + 1) * gw + x0 + 1] * u) * v; };
     const cx = W / 2, cy = H / 2, md = Math.hypot(cx, cy);

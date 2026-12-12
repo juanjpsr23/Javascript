@@ -544,7 +544,7 @@
     $("camShutter").hidden = $("camFlip").hidden = true; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
   function liveLoop() {   // ~12 fps: cuadro pequeño revelado con la cámara elegida
     let last = 0; const v = $("camVideo"), out = $("camLive"), small = mkC(1, 1);
-    const tick = (t) => { camRaf = requestAnimationFrame(tick); if (t - last < (camVideoMode() ? 66 : 80) || !v.videoWidth) return; last = t;
+    const tick = (t) => { camRaf = requestAnimationFrame(tick); if (t - last < (camVideoMode() ? 55 : 80) || !v.videoWidth) return; last = t;
       const W = 360, H = Math.round(W * v.videoHeight / v.videoWidth); if (small.width !== W) { small.width = W; small.height = H; }
       const g = small.getContext("2d", { willReadFrequently: true }); g.save(); if (camFacing === "user") { g.translate(W, 0); g.scale(-1, 1); } g.drawImage(v, 0, 0, W, H); g.restore();
       const dev = VintageCams.develop(small, camKey, { live: true, size: camVideoMode() ? 320 : 360 });
@@ -555,7 +555,19 @@
   async function camStart() {
     camStop(); $("camMsg").textContent = "Abriendo cámara…";
     try {
-      camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
+      // atrás: usar solo el lente principal (gran angular). Las cámaras "dual/triple" del iPhone saltan solas al
+      // ultra gran angular en modo macro; el lente principal no.
+      let video = { facingMode: camFacing, width: { ideal: 3840 }, height: { ideal: 2160 } };
+      if (camFacing === "environment") try {
+        const devs = (await navigator.mediaDevices.enumerateDevices()).filter((d) => d.kind === "videoinput");
+        const main = devs.find((d) => /^(back camera|cámara trasera)$/i.test(d.label.trim()))
+          || devs.find((d) => /back|trasera/i.test(d.label) && !/ultra|dual|triple|tele/i.test(d.label));
+        if (main) video = { deviceId: { exact: main.deviceId }, width: { ideal: 3840 }, height: { ideal: 2160 } };
+      } catch (e) {}
+      camStream = await navigator.mediaDevices.getUserMedia({ video, audio: false });
+      if (camFacing === "environment" && !camStart.retried && !(video.deviceId)) {   // la 1.ª vez aún no hay nombres de cámaras
+        camStart.retried = true; camStream.getTracks().forEach((t) => t.stop()); camStream = null; return camStart();
+      }
       $("camVideo").srcObject = camStream; await $("camVideo").play();
       $("camMsg").textContent = ""; $("camStart").hidden = true; $("camOpenBox").hidden = true; $("camShutter").hidden = $("camFlip").hidden = false; liveLoop();
     } catch (e) { $("camMsg").textContent = "No se pudo abrir la cámara aquí. Puedes elegir una foto de tu galería."; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
@@ -629,7 +641,7 @@
   }
   document.querySelectorAll("#camMode button").forEach((b) => (b.onclick = () => setCamMode(b.dataset.m)));
   async function recStart() {
-    const canvasStream = $("camLive").captureStream(15), tracks = [...canvasStream.getVideoTracks()];
+    const canvasStream = $("camLive").captureStream(18), tracks = [...canvasStream.getVideoTracks()];
     let mic = null, actx = null;
     try {
       mic = await navigator.mediaDevices.getUserMedia({ audio: true });
