@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=99" />
+  <link rel="stylesheet" href="styles.css?v=103" />
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -257,6 +257,11 @@
           <div id="sfBody" hidden>
             <div class="val"><span id="sfName">Cantidad</span><b id="sfAmtOut">50</b></div>
             <input type="range" id="sfAmt" min="1" max="100" value="50" />
+            <div id="prBody" hidden>
+              <div class="tabs center" id="prPos"><button type="button" class="tab" data-pos="br">↘ Abajo der.</button><button type="button" class="tab" data-pos="bl">↙ Abajo izq.</button><button type="button" class="tab" data-pos="b">↓ Abajo</button><button type="button" class="tab" data-pos="t">↑ Arriba</button></div>
+              <div class="val"><span>Tamaño del reflejo</span><b id="prSizeOut">55</b></div>
+              <input type="range" id="prSize" min="0" max="100" value="55" />
+            </div>
             <div id="ecBody" hidden>
               <div class="tabs center" id="ecModes"><button type="button" class="tab" data-mode="aclarar">Aclarar</button><button type="button" class="tab" data-mode="pantalla">Brillo</button><button type="button" class="tab" data-mode="normal">Normal</button><button type="button" class="tab" data-mode="zoom">Zoom</button></div>
               <div class="val"><span>Copias</span><b id="ecNOut">3</b></div>
@@ -320,17 +325,17 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=99"></script>
-  <script src="presets.js?v=99"></script>
-  <script src="raw.js?v=99"></script>
-  <script src="lightroom.js?v=99"></script>
-  <script src="app.js?v=99"></script>
-  <script src="admin.js?v=99"></script>
-  <script src="cameras.js?v=99"></script>
-  <script src="extras.js?v=99"></script>
-  <script src="live.js?v=99"></script>
-  <script src="deliver.js?v=99"></script>
-  <script src="community.js?v=99"></script>
+  <script src="icons.js?v=103"></script>
+  <script src="presets.js?v=103"></script>
+  <script src="raw.js?v=103"></script>
+  <script src="lightroom.js?v=103"></script>
+  <script src="app.js?v=103"></script>
+  <script src="admin.js?v=103"></script>
+  <script src="cameras.js?v=103"></script>
+  <script src="extras.js?v=103"></script>
+  <script src="live.js?v=103"></script>
+  <script src="deliver.js?v=103"></script>
+  <script src="community.js?v=103"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>

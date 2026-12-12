@@ -76,6 +76,7 @@
     fisheye: { label: "Ojo de pez", amount: 40 },
     halation: { label: "Halación", amount: 60 },
     fade: { label: "Mate", amount: 40 },
+    prism: { label: "Prisma", amount: 70, optic: true, extra: { pos: "br", size: 55 } },
   };
   function blur(src, w, h, r) {   // desenfoque de caja (3 pasadas)
     let a = src, b = new Float32Array(a.length);
@@ -276,7 +277,7 @@
 
   // ---- Ojo de pez: bola un poco abombada que se funde con el fondo (eco borroso del círculo + negro con grano) ----
   function fisheyeFx(id, k, opts = {}) {
-    const P = Object.assign({ size: 1, bulge: 1, edge: 1, echo: 1, bg: 1, noise: 1 }, opts);
+    const P = Object.assign({ size: 1, bulge: 1, edge: 1, echo: 1, bg: 1, noise: 0.35 }, opts);
     const { width: w, height: h, data: d } = id, src = d.slice();
     const cx = w / 2, cy = h / 2, Rr = Math.min(w * 0.52, h * 0.45) * P.size;
     let mr = 0, mg = 0, mb = 0, cnt = 0;
@@ -321,36 +322,59 @@
       d[i] = (o[i] + n) * v; d[i + 1] = (o[i + 1] + n) * v; d[i + 2] = (o[i + 2] + n) * v;
     }
   }
+  // ---- Filtro óptico PRISMA: como un prisma o un cristal delante del lente. Refleja las luces de la
+  // escena en una esquina, desenfocado, barrido y con un borde arcoíris tenue (los mismos colores del ambiente).
+  function prismFx(id, k, o = {}) {
+    const P = Object.assign({ pos: "br", size: 55 }, o), { width: w, height: h, data: d } = id;
+    const base = document.createElement("canvas"); base.width = w; base.height = h; base.getContext("2d").putImageData(id, 0, 0);
+    const S = Math.max(w, h), soft = softBlur(base, S * 0.014);
+    const right = P.pos !== "bl", top = P.pos === "t";
+    // reflejo: la imagen volteada (lo de arriba cae abajo), corrida hacia el lado y barrida en diagonal
+    const R = document.createElement("canvas"); R.width = w; R.height = h; const rg = R.getContext("2d", { willReadFrequently: true });
+    const dir = right ? 1 : -1;
+    for (let i = 0; i < 7; i++) {
+      const t = i / 6; rg.globalAlpha = 0.55 * (1 - t * 0.6);
+      rg.save(); rg.translate(w / 2 + dir * w * (0.1 + 0.07 * t), h / 2 + (top ? -1 : 1) * h * (0.04 + 0.05 * t));
+      rg.scale(1.15 + 0.08 * t, -(1.15 + 0.08 * t)); rg.drawImage(soft, -w / 2, -h / 2); rg.restore();
+    }
+    const r = rg.getImageData(0, 0, w, h).data;
+    // color medio de las luces de la escena: la neblina del prisma toma ese tono
+    let hr = 0, hg = 0, hb = 0, hn = 0; for (let i = 0; i < d.length; i += 64) { const l = d[i] + d[i + 1] + d[i + 2]; if (l > 380) { hr += d[i]; hg += d[i + 1]; hb += d[i + 2]; hn++; } }
+    const haze = hn ? [hr / hn, hg / hn, hb / hn] : [200, 180, 160];
+    // máscara: fuerte en la esquina/borde elegido y se desvanece hacia el centro
+    const reach = 0.35 + 0.6 * (P.size / 100), off = Math.max(1, Math.round(S * 0.006));
+    for (let y = 0; y < h; y++) {
+      const vy = top ? 1 - y / h : y / h;
+      for (let x = 0; x < w; x++) {
+        const vx = P.pos === "b" || top ? 0.5 + 0.5 * Math.abs(x / w - 0.5) * 2 * 0.6 : right ? x / w : 1 - x / w;
+        let m = (vy - (1 - reach)) / reach; if (m <= 0) continue;
+        m = Math.min(1, m) ** 1.3 * (P.pos === "b" || top ? 0.9 : 0.35 + 0.65 * vx) * k;
+        const i = (y * w + x) * 4, xr = Math.min(w - 1, x + off * dir), xb = Math.max(0, Math.min(w - 1, x - off * dir));
+        // borde arcoíris: rojo y azul del reflejo se separan un poco
+        const R0 = r[(y * w + xr) * 4], G0 = r[i + 1], B0 = r[(y * w + xb) * 4 + 2];
+        for (let j = 0; j < 3; j++) { const b = d[i + j] / 255, s2 = Math.min(1, ((j === 0 ? R0 : j === 1 ? G0 : B0) / 255 * 1.5 + haze[j] / 255 * 0.3) * m);
+          d[i + j] = (1 - (1 - b) * (1 - s2)) * 255; }   // pantalla: solo aclara, con los colores de la escena
+      }
+    }
+  }
   function apply(id, st) {
     const { width: w, height: h, data: d } = id, n = w * h;
     const on = (k) => st[k] && st[k].on, amt = (k) => st[k].amount / 100;
+    if (on("prism")) prismFx(id, amt("prism"), st.prism);
     if (on("halation")) {
       const m = new Float32Array(n);
-      for (let p = 0; p < n; p++) { const l = (d[p * 4] * .3 + d[p * 4 + 1] * .6 + d[p * 4 + 2] * .1) / 255; m[p] = Math.max(0, l - 0.72) / 0.28; }
-      blur(m, w, h, Math.max(2, Math.round(Math.max(w, h) * 0.008)));
-      const k = amt("halation") * 255;
-      for (let p = 0; p < n; p++) { d[p * 4] += m[p] * k * 1.1; d[p * 4 + 1] += m[p] * k * 0.35; d[p * 4 + 2] += m[p] * k * 0.12; }
-    }
-    if (on("split")) {
-      const s = Math.max(1, Math.round(amt("split") * Math.max(w, h) * 0.008)), src = d.slice();
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4;
-        d[i] = src[(y * w + Math.min(w - 1, x + s)) * 4];
-        d[i + 2] = src[(y * w + Math.max(0, x - s)) * 4 + 2];
-      }
-    }
-    if (on("leak")) {
-      const k = amt("leak"), R = Math.hypot(w, h) * 0.75;
-      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-        const i = (y * w + x) * 4, t = Math.max(0, 1 - Math.hypot(x - w * 0.05, y - h * 0.08) / R) ** 2 * k;
-        const c = [255, 120, 40];
-        for (let j = 0; j < 3; j++) d[i + j] = 255 - (255 - d[i + j]) * (1 - t * c[j] / 255);
-      }
+      // halación de película: las luces sangran un halo rojo‑naranja alrededor (más ancho y visible)
+      for (let p = 0; p < n; p++) { const l = (d[p * 4] * .3 + d[p * 4 + 1] * .6 + d[p * 4 + 2] * .1) / 255; m[p] = Math.max(0, l - 0.62) / 0.38; }
+      blur(m, w, h, Math.max(3, Math.round(Math.max(w, h) * 0.018)));
+      const k = amt("halation") * 255 * 1.6;
+      for (let p = 0; p < n; p++) { const v = m[p] * k; d[p * 4] = 255 - (255 - d[p * 4]) * (1 - Math.min(1, v * 1.0 / 255)); d[p * 4 + 1] = 255 - (255 - d[p * 4 + 1]) * (1 - Math.min(1, v * 0.32 / 255)); d[p * 4 + 2] = 255 - (255 - d[p * 4 + 2]) * (1 - Math.min(1, v * 0.1 / 255)); }
     }
     if (on("fisheye")) fisheyeFx(id, amt("fisheye"));
     if (on("fade")) {
       const k = amt("fade");
-      for (let i = 0; i < d.length; i += 4) for (let j = 0; j < 3; j++) d[i + j] = 255 * k * 0.13 + d[i + j] * (1 - k * 0.2);
+      // mate: negros levantados, luces un poco apagadas y algo menos de color
+      for (let i = 0; i < d.length; i += 4) { const l = d[i] * 0.3 + d[i + 1] * 0.59 + d[i + 2] * 0.11;
+        for (let j = 0; j < 3; j++) { const c = l + (d[i + j] - l) * (1 - 0.25 * k); d[i + j] = 255 * k * 0.22 + c * (1 - k * 0.3); } }
     }
   }
   const chips = document.querySelector(".fx-chips");
@@ -408,7 +432,9 @@
   }
   // Submenús: Efectos | Texturas
   const fxTabs = document.createElement("div"); fxTabs.className = "tabs center fx-tabs";
-  fxTabs.innerHTML = '<button type="button" class="tab active" data-v="fx">Efectos</button><button type="button" class="tab" data-v="tex">Texturas</button>';
+  fxTabs.innerHTML = '<button type="button" class="tab active" data-v="fx">Efectos</button><button type="button" class="tab" data-v="tex">Texturas</button><button type="button" class="tab" data-v="opt">Ópticos</button>';
+  // Filtros ópticos: lo que pasaría con un cristal o filtro delante del lente
+  const optRow = document.createElement("div"); optRow.className = "chips fx-chips opt-chips"; optRow.hidden = true;
   const texRow = document.createElement("div"); texRow.className = "tex-grid"; texRow.hidden = true;
   const TEX_GROUPS = [["luces", "Luces"], ["ruido", "Ruido y grano"], ["desgaste", "Desgaste y papel"]];
   const groupOf = (k) => ({ l_cristal: "luces", l_arcoiris: "luces", l_azul: "luces", l_pelicula: "luces",
@@ -426,15 +452,15 @@
     subTabs.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === b));
     Object.entries(groups).forEach(([g, r]) => (r.hidden = g !== b.dataset.g));
   }));
-  chips.before(fxTabs); chips.after(texRow);
+  chips.before(fxTabs); chips.after(texRow); texRow.after(optRow);
   fxTabs.querySelectorAll(".tab").forEach((t) => (t.onclick = () => {
     fxTabs.querySelectorAll(".tab").forEach((x) => x.classList.toggle("active", x === t));
-    const tex = t.dataset.v === "tex"; texRow.hidden = !tex; chips.hidden = tex;
+    const v = t.dataset.v; texRow.hidden = v !== "tex"; chips.hidden = v !== "fx"; optRow.hidden = v !== "opt";
   }));
   Object.entries(TEX).forEach(([k, f]) => { FX["tex_" + k] = { label: f.label, amount: f.amount }; });
   Object.entries(FX).forEach(([k, f]) => {
     const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.id = "fx-" + k;
-    b.innerHTML = k.startsWith("tex_") ? `<span class="tex-thumb" style="background-image:url(${TEX[k.slice(4)].file}?v=1)"></span>${f.label}` : `<span>${{ stars: "✶", eco: "⫸", fisheye: "◉", halation: "☼", split: "≋", leak: "◜", fade: "▤" }[k]}</span>${f.label}`;
+    b.innerHTML = k.startsWith("tex_") ? `<span class="tex-thumb" style="background-image:url(${TEX[k.slice(4)].file}?v=1)"></span>${f.label}` : `<span>${{ stars: "✶", eco: "⫸", fisheye: "◉", halation: "☼", fade: "▤", prism: "◭" }[k]}</span>${f.label}`;
     b.onclick = () => {
       const st = app().state; app().remember();
       st.fx2[k] = st.fx2[k] || Object.assign({ on: false, amount: f.amount }, f.extra || {});
@@ -447,13 +473,14 @@
           st.fx2[k].on = true; st.fx2[k].t = Date.now(); app().fxSelect(k);
         }
       } else {
-        const sel = document.querySelector(".fx-chips .chip.sel");
+        const sel = document.querySelector(".fx-chips .chip.sel, .opt-chips .chip.sel");
         if (st.fx2[k].on && sel === b) { st.fx2[k].on = false; app().fxSelect(null); }
         else { st.fx2[k].on = true; app().fxSelect(k); }
       }
       app().updatePreview();
     };
     if (k.startsWith("tex_")) groups[groupOf(k.slice(4))].appendChild(b);
+    else if (f.optic) optRow.appendChild(b);
     else chips.appendChild(b);
   });
   $("sfAmt").addEventListener("input", (e) => {
@@ -471,6 +498,9 @@
   $("stExClear").onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.ex = []; MoreFx.render("stars"); refresh(); };
   $("stTints").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.tint = t.dataset.tint; MoreFx.render("stars"); refresh(); }));
   $("stModes").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.stars; if (!o) return; app().remember(); o.mode = t.dataset.mode; MoreFx.render("stars"); refresh(); }));
+  // controles del Prisma
+  $("prSize").addEventListener("input", (e) => { const o = app().state.fx2.prism; if (!o) return; app().remember(); o.size = +e.target.value; $("prSizeOut").textContent = e.target.value; refresh(); });
+  $("prPos").querySelectorAll(".tab").forEach((t) => (t.onclick = () => { const o = app().state.fx2.prism; if (!o) return; app().remember(); o.pos = t.dataset.pos; MoreFx.render("prism"); refresh(); }));
   // controles del Eco
   [["ecN", "n"], ["ecDist", "dist"], ["ecAng", "ang"], ["ecFade", "fade"], ["ecBlur", "blur"]].forEach(([id, key]) => $(id).addEventListener("input", (e) => {
     const o = app().state.fx2.eco; if (!o) return; app().remember(); o[key] = +e.target.value; $(id + "Out").textContent = e.target.value; refresh(); }));
@@ -494,6 +524,9 @@
         $("sfAmt").value = st[sel].amount; $("sfAmtOut").textContent = st[sel].amount; window.fillSlider($("sfAmt")); }
       $("stBody").hidden = !(show && sel === "stars");
       $("ecBody").hidden = !(show && sel === "eco");
+      $("prBody").hidden = !(show && sel === "prism");
+      if (show && sel === "prism") { const o = st.prism; $("prSize").value = o.size ?? 55; $("prSizeOut").textContent = $("prSize").value; window.fillSlider($("prSize"));
+        $("prPos").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.pos === (o.pos || "br"))); }
       if (show && sel === "eco") { const o = st.eco;
         [["ecN", "n", 3], ["ecDist", "dist", 30], ["ecAng", "ang", 0], ["ecFade", "fade", 40], ["ecBlur", "blur", 20]].forEach(([id, key, def]) => { $(id).value = o[key] ?? def; $(id + "Out").textContent = $(id).value; window.fillSlider($(id)); });
         $("ecModes").querySelectorAll(".tab").forEach((t) => t.classList.toggle("active", t.dataset.mode === (o.mode || "aclarar"))); }
