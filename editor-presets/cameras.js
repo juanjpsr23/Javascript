@@ -29,7 +29,7 @@
   const CAMS = {
     polaroid: { name: "Polaroid 600", icon: "⬜", note: "Flash siempre activo · firma abajo" },
     cel2008: { name: "Celular 2008", icon: "📱", note: "2 MP · 4:3 · como un celular de 2008" },
-    nocturna: { name: "Visión nocturna", icon: "🌙", note: "Intensificador de luz · verde fósforo · HD" },
+    nocturna: { name: "Visión nocturna", icon: "🌙", note: "Luz infrarroja al centro · verde · HD" },
   };
 
   // ---------------- POLAROID ----------------
@@ -191,29 +191,24 @@
     g.filter = `blur(${W / 1920 * 0.9}px)`;
     g.drawImage(src, (W - src.width * k) / 2, (H - src.height * k) / 2, src.width * k, src.height * k); g.filter = "none";
     const id = g.getImageData(0, 0, W, H), d = id.data;
-    seed = live ? 1 + ((Math.random() * 2147483645) | 0) : 9;
-    const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.62;
+    // luz infrarroja del visor (como un foco): ilumina el centro y el resto cae a negro
+    const cx = W / 2, cy = H * 0.48, R = Math.min(W, H) * 0.5;
     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
       const or = d[i], og = d[i + 1], ob = d[i + 2];
       const l = (0.3 * or + 0.59 * og + 0.11 * ob) / 255;
-      // ganancia del tubo: levanta las sombras con fuerza y comprime las luces
-      let v = (1 - Math.exp(-l * 4.2)) / (1 - Math.exp(-4.2));
-      // centelleo: más fuerte donde hay poca luz; chispas sueltas
-      v += (rnd() - 0.5) * (0.16 + 0.22 * (1 - v));
-      if (rnd() < 0.0006) v += 0.6;
-      // viñeta redonda del tubo (suave) y líneas de barrido muy finas
-      const dr = Math.hypot(x - cx, y - cy) / R, tube = dr < 0.82 ? 1 : Math.max(0, 1 - (dr - 0.82) / 0.3);
-      v *= tube * (1 - 0.18 * dr * dr) * ((y & 1) ? 0.95 : 1);
-      v = v < 0 ? 0 : v > 1.15 ? 1.15 : v;
+      const dr = Math.hypot(x - cx, y - cy) / R, spot = 1.55 * Math.exp(-dr * dr * 1.6);
+      // ganancia del tubo sobre lo iluminado; lo que no recibe luz se queda oscuro
+      let v = Math.pow(Math.min(1, l * spot * 1.25), 0.85);
+      v = v * v * (3 - 2 * v);   // contraste: negros más negros
       // fósforo verde (P43): mucho verde, algo de rojo en las luces para que no sea un verde plano
-      const r = 255 * (0.18 * v + 0.32 * v * v), gg = 255 * v, b = 255 * (0.12 * v + 0.1 * v * v);
+      const r = 255 * (0.12 * v + 0.38 * v * v), gg = 255 * v, b = 255 * (0.08 * v + 0.14 * v * v);
       d[i] = clamp(or + (r - or) * A); d[i + 1] = clamp(og + (gg - og) * A); d[i + 2] = clamp(ob + (b - ob) * A);
     }
     g.putImageData(id, 0, 0);
     // las luces florecen (bloom)
     const bl = live ? reuse("nvb", W >> 2, H >> 2) : mk(W >> 2, H >> 2), bg = bl.getContext("2d");
-    bg.filter = `blur(${Math.max(1, W / 400)}px) brightness(1.4)`; bg.drawImage(c, 0, 0, bl.width, bl.height); bg.filter = "none";
-    g.globalCompositeOperation = "screen"; g.globalAlpha = 0.35 * A; g.drawImage(bl, 0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    bg.filter = `blur(${Math.max(1, W / 400)}px) brightness(1.2)`; bg.drawImage(c, 0, 0, bl.width, bl.height); bg.filter = "none";
+    g.globalCompositeOperation = "screen"; g.globalAlpha = 0.22 * A; g.drawImage(bl, 0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
     if (!live) free(bl);
     return c;
   }

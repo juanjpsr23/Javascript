@@ -585,9 +585,10 @@
       }
       $("camVideo").srcObject = camStream; await $("camVideo").play();
       $("camMsg").textContent = ""; $("camStart").hidden = true; $("camOpenBox").hidden = true; $("camShutter").hidden = $("camFlip").hidden = false; setZoom(1); liveLoop();
+      if (camKey === "nocturna") torch(true);   // visión nocturna: luz siempre prendida
     } catch (e) { $("camMsg").textContent = "No se pudo abrir la cámara aquí. Puedes elegir una foto de tu galería."; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
   }
-  const camPick = (k) => { camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name} · ${C.note}`;
+  const camPick = (k) => { if (camStream && (k === "nocturna") !== (camKey === "nocturna")) torch(k === "nocturna"); camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name} · ${C.note}`;
     $("camSigBox").hidden = k !== "polaroid";
     $("camMode").hidden = !["cel2008", "nocturna"].includes(k); if ($("camMode").hidden) setCamMode("foto");
     document.querySelectorAll("#camList .chip").forEach((b) => b.classList.toggle("active", b.dataset.k === k)); if (!camStream) camSample(); };
@@ -646,7 +647,7 @@
   $("camStart").onclick = camStart;
   $("camFlip").onclick = () => { camFacing = camFacing === "environment" ? "user" : "environment"; camStart(); };
   // Polaroid: flash siempre activo (linterna del teléfono si se puede + destello en pantalla)
-  const torch = async (on) => { try { const t = camStream && camStream.getVideoTracks()[0]; if (t && t.getCapabilities && t.getCapabilities().torch) await t.applyConstraints({ advanced: [{ torch: on }] }); } catch (e) {} };
+  async function torch(on) { try { const t = camStream && camStream.getVideoTracks()[0]; if (t && t.getCapabilities && t.getCapabilities().torch) await t.applyConstraints({ advanced: [{ torch: on }] }); } catch (e) {} }
   // ---- Video del Celular 2008: 320×240 a 15 fps, sonido de celular (banda telefónica, comprimido) ----
   const VIDEO_CAMS = ["cel2008", "nocturna"];
   function camVideoMode() { return VIDEO_CAMS.includes(camKey) && camMode === "video"; }
