@@ -32,4 +32,5 @@ targets:
         NSPhotoLibraryUsageDescription: JayP lee tus fotos para mostrarte al instante las que tomas con tu cámara y poder editarlas.
         NSPhotoLibraryAddUsageDescription: JayP guarda en Fotos las imágenes que editas y descargas.
         NSCameraUsageDescription: JayP usa la cámara para la cámara vintage.
+        NSMicrophoneUsageDescription: JayP graba el sonido de los videos de la cámara vintage.
         WKAppBoundDomains: [juanjpsr23.github.io, api.github.com]

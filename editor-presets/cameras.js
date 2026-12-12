@@ -125,7 +125,7 @@
   function cel2008(src, opts) {
     const live = opts && opts.live;
     // 1) 4:3 a 2 MP (1600×1200) — o la mitad para la vista en vivo
-    const L = live ? 360 : 1600, landscape = src.width >= src.height;
+    const L = live ? (opts.size || 360) : 1600, landscape = src.width >= src.height;
     const W = landscape ? L : Math.round(L * 3 / 4), H = landscape ? Math.round(L * 3 / 4) : L;
     const k = Math.max(W / src.width, H / src.height);
     // sensor diminuto: primero se ve borroso…

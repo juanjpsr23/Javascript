@@ -144,7 +144,10 @@ struct WebContainer: UIViewRepresentable {
             PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
                 guard status == .authorized || status == .limited else { DispatchQueue.main.async { self.share(url) }; return }
                 PHPhotoLibrary.shared().performChanges({
-                    let req = PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: url)
+                    let ext = url.pathExtension.lowercased()
+                    let req = ["mp4", "mov", "m4v", "webm"].contains(ext)
+                        ? PHAssetCreationRequest.creationRequestForAssetFromVideo(atFileURL: url)
+                        : PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: url)
                     if let id = req?.placeholderForCreatedAsset?.localIdentifier { TetherBridge.shared.markOwn(id) }
                 }) { ok, _ in DispatchQueue.main.async { if !ok { self.share(url) } } }
             }
@@ -159,6 +162,12 @@ struct WebContainer: UIViewRepresentable {
             let sheet = UIActivityViewController(activityItems: [url], applicationActivities: nil)
             sheet.popoverPresentationController?.sourceView = web
             vc.present(sheet, animated: true)
+        }
+
+        // cámara y micrófono para la página de JayP: iOS ya pidió el permiso a la app, no volver a preguntar en cada visita
+        func webView(_ webView: WKWebView, requestMediaCapturePermissionFor origin: WKSecurityOrigin, initiatedByFrame frame: WKFrameInfo,
+                     type: WKMediaCaptureType, decisionHandler: @escaping (WKPermissionDecision) -> Void) {
+            decisionHandler(origin.host == APP_HOST ? .grant : .prompt)
         }
 
         // ---- alert / confirm / prompt (WKWebView no los muestra solo) ----
