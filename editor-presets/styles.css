@@ -810,8 +810,14 @@ body:has(.home-view[data-view="camara"]:not([hidden])) .home-top { display:none;
 .cam-ev.on { opacity:1; }
 .cam-ev[hidden] { display:none; }
 #camShoot .cam-opts .cam-nv + .cam-sig { margin-top:10px; }
-/* Inicio: misma separación entre todos los bloques y sin scroll cuando la galería está vacía */
+/* Inicio: la galería ocupa el alto que queda; el recuadro vacío y «+ Más fotos» van centrados en ese espacio */
+.dropzone.home:has(> .home-view[data-view="galeria"]:not([hidden])) { display:flex; flex-direction:column; box-sizing:border-box; min-height:100dvh; }
+.dropzone.home > .home-view[data-view="galeria"]:not([hidden]) { flex:1 0 auto; display:flex; flex-direction:column; width:100%; box-sizing:border-box; }
 .home-view[data-view="galeria"] .gal-tabs { padding:4px 16px 0; margin:12px 0 0; }
-.home-view[data-view="galeria"] .gal-empty:not([hidden]) { margin-top:12px; padding:22px 18px; }
+.home-view[data-view="galeria"] .gal-empty:not([hidden]) { margin:auto 0; padding:22px 18px; }
+.home-view[data-view="galeria"] #galGrid:not([hidden]), .home-view[data-view="galeria"] #editGrid:not([hidden]) { margin-top:16px; padding-bottom:0 !important; }
+.home-view[data-view="galeria"] .gal-more:not([hidden]) { position:sticky !important; left:auto !important; transform:none !important; align-self:center;
+  margin:auto 0 !important; bottom:calc(88px + env(safe-area-inset-bottom)) !important; top:auto; }
+.home-view[data-view="galeria"] .gal-more + * { margin-top:0; }
 /* Inicio sin fotos: todo cabe en pantalla, así que no se desplaza ni rebota */
 html:has(.home-view[data-view="galeria"]:not([hidden]) #galEmpty:not([hidden])), body:has(.home-view[data-view="galeria"]:not([hidden]) #galEmpty:not([hidden])) { overflow:hidden; overscroll-behavior:none; height:100%; }
