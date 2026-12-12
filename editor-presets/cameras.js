@@ -119,12 +119,13 @@
     o.drawImage(img, side, top);
     // 6) firma a mano con marcador: en la parte blanca y cruzando un poco la foto
     const text = (opts && opts.signature != null ? opts.signature : getSig()).trim();
-    if (text) sign(o, text, side, top, IW, IH, bot, out.width, live);
+    if (text) sign(o, text, side, top, IW, IH, bot, out.width, live, opts && opts.sigVar);
     if (!live) free(img);
     return out;
   }
 
-  function sign(o, text, side, top, IW, IH, bot, W, live) {
+  function sign(o, text, side, top, IW, IH, bot, W, live, sv) {
+    sv = ((sv | 0) % 3 + 3) % 3;   // 3 variantes de la misma firma: 0 = la original
     let px = Math.round(bot * 0.58 * getSigSize() / 100);
     o.save();
     o.font = `${px}px ${SIG_FONT}`;
@@ -132,15 +133,32 @@
     if (w > maxW) { px = Math.round(px * maxW / w); o.font = `${px}px ${SIG_FONT}`; w = o.measureText(text).width; }
     // abajo a la derecha, ligeramente inclinada; la línea base queda en el blanco y las letras altas suben a la foto
     const x = Math.max(side, W - side - w - IW * 0.06), y = Math.min(top + IH + bot * 0.26, top + IH + bot - px * 0.42);   // las letras grandes suben más a la foto, sin salirse del marco
-    o.translate(x + w / 2, y); o.rotate(-0.07); o.translate(-w / 2, 0);
+    o.translate(x + w / 2, y); o.rotate([-0.07, -0.035, -0.11][sv]); o.translate(-w / 2, 0);
     const ink = live ? reuse("ink", Math.ceil(w + px * 2), Math.ceil(px * 2.4)) : mk(Math.ceil(w + px * 2), Math.ceil(px * 2.4)), k = ink.getContext("2d");
     k.font = `${px}px ${SIG_FONT}`; k.textBaseline = "alphabetic"; const bx = px, by = px * 1.55;
     // trazo de marcador: relleno + contorno grueso redondeado, y una segunda pasada corrida = tinta acumulada
     k.lineJoin = k.lineCap = "round"; k.fillStyle = k.strokeStyle = "#141318"; k.lineWidth = Math.max(1, px * 0.05);
-    k.fillText(text, bx, by); k.strokeText(text, bx, by);
-    k.globalAlpha = 0.35; k.fillText(text, bx + px * 0.012, by + px * 0.01); k.globalAlpha = 1;
+    k.clearRect(0, 0, ink.width, ink.height);
+    if (!sv) { k.fillText(text, bx, by); k.strokeText(text, bx, by);
+      k.globalAlpha = 0.35; k.fillText(text, bx + px * 0.012, by + px * 0.01); k.globalAlpha = 1; }
+    else {
+      // variante: letra por letra, cada una un poco distinta (altura, giro, línea base, presión);
+      // la primera letra cambia más: v1 más larga y estirada hacia abajo, v2 más inclinada y ancha
+      seed = 40 + sv * 17; const chars = [...text]; let pre = "";
+      for (let n = 0; n < chars.length; n++) {
+        const ch = chars[n], cx = bx + k.measureText(pre).width; pre += ch; if (ch === " ") continue;
+        const first = n === 0, j = (rnd() - 0.5);
+        const sy = first ? (sv === 1 ? 1.38 : 1.08) : 1 + j * 0.16, sx = first ? (sv === 1 ? 0.92 : 1.16) : 1 + (rnd() - 0.5) * 0.1;
+        const rot = first ? (sv === 1 ? 0.07 : -0.2) : (rnd() - 0.5) * 0.16, dy = first ? (sv === 1 ? px * 0.1 : -px * 0.05) : (rnd() - 0.5) * px * 0.12;
+        k.save(); k.translate(cx, by + dy); k.rotate(rot); k.scale(sx, sy);
+        k.lineWidth = Math.max(1, px * (0.042 + rnd() * 0.022));   // la presión del marcador cambia
+        k.fillText(ch, 0, 0); k.strokeText(ch, 0, 0);
+        k.globalAlpha = 0.3 + rnd() * 0.12; k.fillText(ch, px * 0.012, px * 0.01); k.globalAlpha = 1;
+        k.restore();
+      }
+    }
     // textura: la punta deja huecos y bordes secos (se borran puntitos al azar)
-    const iid = k.getImageData(0, 0, ink.width, ink.height), q = iid.data; seed = 11;
+    const iid = k.getImageData(0, 0, ink.width, ink.height), q = iid.data; seed = 11 + sv * 7;
     for (let i = 3; i < q.length; i += 4) if (q[i]) { const r = rnd(); q[i] = r < 0.05 ? q[i] * 0.35 : r < 0.25 ? q[i] * 0.82 : q[i]; }
     k.putImageData(iid, 0, 0);
     // la tinta se pega a la superficie: multiplicar sobre papel y foto (toma su textura), con un leve brillo
