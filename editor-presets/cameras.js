@@ -42,6 +42,10 @@
     const img = live ? reuse("pimg", S, S) : mk(S, S), g = img.getContext("2d", { willReadFrequently: true });
     g.filter = `blur(${(S / 1000) * 0.7}px)`;   // lente plástica de poca nitidez
     g.drawImage(src, (src.width - s) / 2, (src.height - s) / 2, s, s, 0, 0, S, S); g.filter = "none";
+    if (opts && opts.blank) {   // Polaroid recién salida, sin revelar: casi negra, un poco verdosa, más clara al centro
+      g.filter = "none"; const gr = g.createRadialGradient(S / 2, S / 2, S * 0.05, S / 2, S / 2, S * 0.75);
+      gr.addColorStop(0, "#25292c"); gr.addColorStop(1, "#0b0c0e"); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    } else {
     const id = g.getImageData(0, 0, S, S), d = id.data, c = S / 2, md = Math.hypot(c, c);
     seed = 7; const gs = 9 * (S / 1000);
     for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i += 4) {
@@ -63,6 +67,7 @@
       d[i] = clamp(r * v + n); d[i + 1] = clamp(gg * v + n); d[i + 2] = clamp(b * v + n);
     }
     g.putImageData(id, 0, 0);
+    }
     // 5) marco 88×107 mm con imagen 79×79: lados 4.5 mm, arriba 6 mm, abajo 22 mm
     const side = Math.round(S * 4.5 / 79), top = Math.round(S * 6 / 79), bot = Math.round(S * 22 / 79);
     const out = live ? reuse("pout", S + 2 * side, S + top + bot) : mk(S + 2 * side, S + top + bot), o = out.getContext("2d");

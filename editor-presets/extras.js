@@ -541,7 +541,7 @@
   let camStream = null, camFacing = "environment", camKey = "polaroid", camRaf = 0, camRaw = null;
   const mkC = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
   function camStop() { cancelAnimationFrame(camRaf); if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
-    $("camShutter").hidden = $("camFlip").hidden = true; $("camStart").hidden = false; }
+    $("camShutter").hidden = $("camFlip").hidden = true; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
   function liveLoop() {   // ~12 fps: cuadro pequeño revelado con la cámara elegida
     let last = 0; const v = $("camVideo"), out = $("camLive"), small = mkC(1, 1);
     const tick = (t) => { camRaf = requestAnimationFrame(tick); if (t - last < 80 || !v.videoWidth) return; last = t;
@@ -555,18 +555,20 @@
     try {
       camStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: camFacing, width: { ideal: 3840 }, height: { ideal: 2160 } }, audio: false });
       $("camVideo").srcObject = camStream; await $("camVideo").play();
-      $("camMsg").textContent = ""; $("camStart").hidden = true; $("camShutter").hidden = $("camFlip").hidden = false; liveLoop();
-    } catch (e) { $("camMsg").textContent = "No se pudo abrir la cámara aquí. Usa el botón 📷 para tomar la foto con la cámara del teléfono."; }
+      $("camMsg").textContent = ""; $("camStart").hidden = true; $("camOpenBox").hidden = true; $("camShutter").hidden = $("camFlip").hidden = false; liveLoop();
+    } catch (e) { $("camMsg").textContent = "No se pudo abrir la cámara aquí. Puedes elegir una foto de tu galería."; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
   }
   const camPick = (k) => { camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name} · ${C.note}`;
     $("camSigBox").hidden = k !== "polaroid";
     document.querySelectorAll("#camList .chip").forEach((b) => b.classList.toggle("active", b.dataset.k === k)); if (!camStream) camSample(); };
-  // sin cámara abierta: muestra cómo se ve la cámara elegida sobre una foto de ejemplo
-  const sample = new Image(); sample.src = "cam-sample.jpg";
-  function camSample() { if (!sample.complete || !sample.naturalWidth) { sample.onload = camSample; return; }
-    const W = 480, H = Math.round(W * 4 / 3), c = mkC(W, H), g = c.getContext("2d"), s = Math.max(W / sample.naturalWidth, H / sample.naturalHeight);
-    g.drawImage(sample, (W - sample.naturalWidth * s) / 2, (H - sample.naturalHeight * s) / 2, sample.naturalWidth * s, sample.naturalHeight * s);
-    const dev = VintageCams.develop(c, camKey), out = $("camLive"); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); }
+  // sin cámara abierta: una Polaroid sin revelar (negra) o la pantalla apagada del celular, con el botón para abrir la cámara
+  function camSample() {
+    const W = 480, H = Math.round(W * 4 / 3), c = mkC(W, H); c.getContext("2d").fillStyle = "#000"; c.getContext("2d").fillRect(0, 0, W, H);
+    const dev = VintageCams.develop(c, camKey, { blank: true }), out = $("camLive"); out.width = dev.width; out.height = dev.height;
+    const o = out.getContext("2d"); o.drawImage(dev, 0, 0);
+    if (camKey !== "polaroid") { o.fillStyle = "#050505"; o.fillRect(0, 0, dev.width, dev.height); }
+    VintageCams.free(dev, c);
+  }
   Object.entries(VintageCams.CAMS).forEach(([k, C]) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip"; b.dataset.k = k;
     b.innerHTML = `<span>${C.icon}</span>${C.name}`; b.onclick = () => camPick(k); $("camList").appendChild(b); });
   // firma de la Polaroid: se escribe una vez y sale en todas las fotos
