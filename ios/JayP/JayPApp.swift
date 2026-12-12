@@ -6,6 +6,7 @@ final class OrientationLock {
     static var landscapeOK = false
     static func set(_ ok: Bool) {
         landscapeOK = ok
+        print("[JayP] orient landscapeOK=\(ok) device=\(UIDevice.current.orientation.rawValue)")
         guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
         scene.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
         if !ok { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in } }
