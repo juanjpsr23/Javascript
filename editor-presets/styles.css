@@ -723,3 +723,5 @@ body.jayp-tether .live-monitor { display:grid; }
 html:has(.home-view[data-view="camara"]:not([hidden])), body:has(.home-view[data-view="camara"]:not([hidden])) { overflow:hidden; overscroll-behavior:none; height:100%; }
 .home-view[data-view="camara"] { touch-action:none; }
 .home-view[data-view="camara"] input, .home-view[data-view="camara"] button, .home-view[data-view="camara"] label { touch-action:manipulation; }
+.cam-zoom { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:3; min-width:44px; padding:6px 10px; border:0; border-radius:16px; background:rgba(0,0,0,.6); color:#ffd60a; font-weight:800; font-size:13px; }
+.cam-zoom[hidden] { display:none; }

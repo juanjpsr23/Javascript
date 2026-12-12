@@ -29,6 +29,7 @@
   const CAMS = {
     polaroid: { name: "Polaroid 600", icon: "⬜", note: "Flash siempre activo · firma abajo" },
     cel2008: { name: "Celular 2008", icon: "📱", note: "2 MP · 4:3 · como un celular de 2008" },
+    nocturna: { name: "Visión nocturna", icon: "🌙", note: "Intensificador de luz · verde fósforo · HD" },
   };
 
   // ---------------- POLAROID ----------------
@@ -177,7 +178,47 @@
     return soft;
   }
 
-  function develop(canvas, key, opts) { return key === "cel2008" ? cel2008(canvas, opts) : polaroid(canvas, opts); }
+  // ---------------- VISIÓN NOCTURNA ----------------
+  // Como un visor intensificador de luz: todo en verde fósforo, las sombras se levantan muchísimo (ganancia alta),
+  // ruido de centelleo que se mueve, chispas sueltas, las luces "florecen", viñeta redonda del tubo y líneas finas.
+  // Misma lógica que el celular 2008 pero en HD (1920×1440 la foto, 640×480 el video).
+  function nocturna(src, opts) {
+    const live = opts && opts.live, A = opts && opts.amount != null ? opts.amount : 1;
+    const L = live ? (opts.size || 480) : 1920, landscape = src.width >= src.height;
+    const W = landscape ? L : Math.round(L * 3 / 4), H = landscape ? Math.round(L * 3 / 4) : L;
+    const k = Math.max(W / src.width, H / src.height);
+    const c = live ? reuse("nv", W, H) : mk(W, H), g = c.getContext("2d", { willReadFrequently: true });
+    g.filter = `blur(${W / 1920 * 0.9}px)`;
+    g.drawImage(src, (W - src.width * k) / 2, (H - src.height * k) / 2, src.width * k, src.height * k); g.filter = "none";
+    const id = g.getImageData(0, 0, W, H), d = id.data;
+    seed = live ? 1 + ((Math.random() * 2147483645) | 0) : 9;
+    const cx = W / 2, cy = H / 2, R = Math.min(W, H) * 0.62;
+    for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
+      const or = d[i], og = d[i + 1], ob = d[i + 2];
+      const l = (0.3 * or + 0.59 * og + 0.11 * ob) / 255;
+      // ganancia del tubo: levanta las sombras con fuerza y comprime las luces
+      let v = (1 - Math.exp(-l * 4.2)) / (1 - Math.exp(-4.2));
+      // centelleo: más fuerte donde hay poca luz; chispas sueltas
+      v += (rnd() - 0.5) * (0.16 + 0.22 * (1 - v));
+      if (rnd() < 0.0006) v += 0.6;
+      // viñeta redonda del tubo (suave) y líneas de barrido muy finas
+      const dr = Math.hypot(x - cx, y - cy) / R, tube = dr < 0.82 ? 1 : Math.max(0, 1 - (dr - 0.82) / 0.3);
+      v *= tube * (1 - 0.18 * dr * dr) * ((y & 1) ? 0.95 : 1);
+      v = v < 0 ? 0 : v > 1.15 ? 1.15 : v;
+      // fósforo verde (P43): mucho verde, algo de rojo en las luces para que no sea un verde plano
+      const r = 255 * (0.18 * v + 0.32 * v * v), gg = 255 * v, b = 255 * (0.12 * v + 0.1 * v * v);
+      d[i] = clamp(or + (r - or) * A); d[i + 1] = clamp(og + (gg - og) * A); d[i + 2] = clamp(ob + (b - ob) * A);
+    }
+    g.putImageData(id, 0, 0);
+    // las luces florecen (bloom)
+    const bl = live ? reuse("nvb", W >> 2, H >> 2) : mk(W >> 2, H >> 2), bg = bl.getContext("2d");
+    bg.filter = `blur(${Math.max(1, W / 400)}px) brightness(1.4)`; bg.drawImage(c, 0, 0, bl.width, bl.height); bg.filter = "none";
+    g.globalCompositeOperation = "screen"; g.globalAlpha = 0.35 * A; g.drawImage(bl, 0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    if (!live) free(bl);
+    return c;
+  }
+
+  function develop(canvas, key, opts) { return key === "cel2008" ? cel2008(canvas, opts) : key === "nocturna" ? nocturna(canvas, opts) : polaroid(canvas, opts); }
   // compresión JPEG de verdad (bloques), solo al guardar: dos pasadas a calidad baja
   async function finalize(canvas, key) {
     if (key !== "cel2008") return canvas;

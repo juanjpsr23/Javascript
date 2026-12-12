@@ -540,14 +540,29 @@
   // vista previa en vivo con el look real de la cámara elegida; al disparar: solo exposición y balance de blancos
   let camStream = null, camFacing = "environment", camKey = "polaroid", camRaf = 0, camRaw = null, camMode = "foto", rec = null;
   const mkC = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
-  function camStop() { if (rec) recStop(); cancelAnimationFrame(camRaf); if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; }
+  function camStop() { if (rec) recStop(); cancelAnimationFrame(camRaf); if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; } setZoom(1);
     $("camShutter").hidden = $("camFlip").hidden = true; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
+  // ---- zoom digital: pellizca con dos dedos sobre la vista (1× a 5×); se graba tal cual en el video ----
+  let camZoom = 1;
+  function zoomRect(v) { const w = v.videoWidth / camZoom, h = v.videoHeight / camZoom; return [(v.videoWidth - w) / 2, (v.videoHeight - h) / 2, w, h]; }
+  function setZoom(z) {
+    camZoom = Math.min(5, Math.max(1, z)); const b = $("camZoom"); if (!b) return;
+    b.textContent = camZoom.toFixed(1).replace(".0", "") + "×"; b.hidden = !camStream;
+  }
+  (() => {
+    const view = $("camLive").parentElement; let d0 = 0, z0 = 1;
+    const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    view.addEventListener("touchstart", (e) => { if (e.touches.length === 2 && camStream) { d0 = dist(e.touches); z0 = camZoom; } }, { passive: true });
+    view.addEventListener("touchmove", (e) => { if (e.touches.length === 2 && d0) { e.preventDefault(); setZoom(z0 * dist(e.touches) / d0); } }, { passive: false });
+    view.addEventListener("touchend", (e) => { if (e.touches.length < 2 && d0) { d0 = 0; setZoom(camZoom); } });
+    $("camZoom").onclick = () => setZoom(camZoom === 1 ? 2 : 1);   // tocar el indicador: 1× ↔ 2×
+  })();
   function liveLoop() {   // ~12 fps: cuadro pequeño revelado con la cámara elegida
     let last = 0; const v = $("camVideo"), out = $("camLive"), small = mkC(1, 1);
-    const tick = (t) => { camRaf = requestAnimationFrame(tick); if (t - last < (camVideoMode() ? 55 : 80) || !v.videoWidth) return; last = t;
+    const tick = (t) => { camRaf = requestAnimationFrame(tick); if (t - last < (camVideoMode() ? (camKey === "nocturna" ? 40 : 55) : 80) || !v.videoWidth) return; last = t;
       const W = 360, H = Math.round(W * v.videoHeight / v.videoWidth); if (small.width !== W) { small.width = W; small.height = H; }
-      const g = small.getContext("2d", { willReadFrequently: true }); g.save(); if (camFacing === "user") { g.translate(W, 0); g.scale(-1, 1); } g.drawImage(v, 0, 0, W, H); g.restore();
-      const dev = VintageCams.develop(small, camKey, { live: true, size: camVideoMode() ? 320 : 360 });
+      const g = small.getContext("2d", { willReadFrequently: true }); g.save(); if (camFacing === "user") { g.translate(W, 0); g.scale(-1, 1); } { const z = zoomRect(v); g.drawImage(v, z[0], z[1], z[2], z[3], 0, 0, W, H); } g.restore();
+      const dev = VintageCams.develop(small, camKey, { live: true, size: camKey === "nocturna" ? (camVideoMode() ? 640 : 480) : camVideoMode() ? 320 : 360 });
       if (out.width !== dev.width || out.height !== dev.height) { out.width = dev.width; out.height = dev.height; }
       out.getContext("2d").drawImage(dev, 0, 0); };
     camRaf = requestAnimationFrame(tick);
@@ -569,12 +584,12 @@
         camStart.retried = true; camStream.getTracks().forEach((t) => t.stop()); camStream = null; return camStart();
       }
       $("camVideo").srcObject = camStream; await $("camVideo").play();
-      $("camMsg").textContent = ""; $("camStart").hidden = true; $("camOpenBox").hidden = true; $("camShutter").hidden = $("camFlip").hidden = false; liveLoop();
+      $("camMsg").textContent = ""; $("camStart").hidden = true; $("camOpenBox").hidden = true; $("camShutter").hidden = $("camFlip").hidden = false; setZoom(1); liveLoop();
     } catch (e) { $("camMsg").textContent = "No se pudo abrir la cámara aquí. Puedes elegir una foto de tu galería."; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
   }
   const camPick = (k) => { camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name} · ${C.note}`;
     $("camSigBox").hidden = k !== "polaroid";
-    $("camMode").hidden = k !== "cel2008"; if (k !== "cel2008") setCamMode("foto");
+    $("camMode").hidden = !["cel2008", "nocturna"].includes(k); if ($("camMode").hidden) setCamMode("foto");
     document.querySelectorAll("#camList .chip").forEach((b) => b.classList.toggle("active", b.dataset.k === k)); if (!camStream) camSample(); };
   // sin cámara abierta: una Polaroid sin revelar (negra) o la pantalla apagada del celular, con el botón para abrir la cámara
   function camSample() {
@@ -633,7 +648,8 @@
   // Polaroid: flash siempre activo (linterna del teléfono si se puede + destello en pantalla)
   const torch = async (on) => { try { const t = camStream && camStream.getVideoTracks()[0]; if (t && t.getCapabilities && t.getCapabilities().torch) await t.applyConstraints({ advanced: [{ torch: on }] }); } catch (e) {} };
   // ---- Video del Celular 2008: 320×240 a 15 fps, sonido de celular (banda telefónica, comprimido) ----
-  function camVideoMode() { return camKey === "cel2008" && camMode === "video"; }
+  const VIDEO_CAMS = ["cel2008", "nocturna"];
+  function camVideoMode() { return VIDEO_CAMS.includes(camKey) && camMode === "video"; }
   function setCamMode(m) {
     if (rec) return; camMode = m;
     document.querySelectorAll("#camMode button").forEach((b) => b.classList.toggle("active", b.dataset.m === m));
@@ -641,13 +657,13 @@
   }
   document.querySelectorAll("#camMode button").forEach((b) => (b.onclick = () => setCamMode(b.dataset.m)));
   async function recStart() {
-    const canvasStream = $("camLive").captureStream(18), tracks = [...canvasStream.getVideoTracks()];
+    const canvasStream = $("camLive").captureStream(camKey === "nocturna" ? 24 : 18), tracks = [...canvasStream.getVideoTracks()];
     let mic = null, actx = null;
     try {
       mic = await navigator.mediaDevices.getUserMedia({ audio: true });
       actx = new (window.AudioContext || window.webkitAudioContext)();
       const src = actx.createMediaStreamSource(mic), hp = actx.createBiquadFilter(), lp = actx.createBiquadFilter(), comp = actx.createDynamicsCompressor(), dst = actx.createMediaStreamDestination();
-      hp.type = "highpass"; hp.frequency.value = 320; lp.type = "lowpass"; lp.frequency.value = 3300; comp.threshold.value = -30; comp.ratio.value = 8;
+      hp.type = "highpass"; hp.frequency.value = camKey === "cel2008" ? 320 : 60; lp.type = "lowpass"; lp.frequency.value = camKey === "cel2008" ? 3300 : 12000; comp.threshold.value = -30; comp.ratio.value = 8;
       src.connect(hp); hp.connect(lp); lp.connect(comp); comp.connect(dst); tracks.push(...dst.stream.getAudioTracks());
     } catch (e) { /* sin micrófono: video sin sonido */ }
     const mime = ["video/mp4;codecs=avc1", "video/mp4", "video/webm"].find((m) => window.MediaRecorder && MediaRecorder.isTypeSupported(m)) || "";
@@ -655,7 +671,7 @@
     mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     mr.onstop = () => {
       const type = mr.mimeType || mime || "video/mp4", ext = type.includes("webm") ? "webm" : "mp4";
-      const b = new Blob(chunks, { type }), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `cel2008-video-${Date.now()}.${ext}`; a.click();
+      const b = new Blob(chunks, { type }), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${camKey}-video-${Date.now()}.${ext}`; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 15000);
       const t = $("camSavedV"); t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2400);
       mic && mic.getTracks().forEach((x) => x.stop()); actx && actx.close();
@@ -671,7 +687,7 @@
     if (camVideoMode()) { rec ? recStop() : await recStart().catch((e) => alert("No se pudo grabar: " + e.message)); return; }
     if (camKey === "polaroid") { await torch(true); await new Promise((r) => setTimeout(r, 220)); }
     const v = $("camVideo"), c = mkC(v.videoWidth, v.videoHeight), g = c.getContext("2d");
-    if (camFacing === "user") { g.translate(c.width, 0); g.scale(-1, 1); } g.drawImage(v, 0, 0);
+    if (camFacing === "user") { g.translate(c.width, 0); g.scale(-1, 1); } { const z = zoomRect(v); g.drawImage(v, z[0], z[1], z[2], z[3], 0, 0, c.width, c.height); }
     document.body.classList.add("cam-flash"); setTimeout(() => document.body.classList.remove("cam-flash"), 180);
     if (camKey === "polaroid") torch(false);
     toResult(c);
