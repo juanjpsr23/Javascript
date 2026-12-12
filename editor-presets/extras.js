@@ -567,7 +567,7 @@
     $("creatorPage").hidden = true;
     $("dropzone").scrollTop = 0;
     if (v !== "camara") camStop(); else if (!camStream && $("camResult").hidden) { camSample(); camStart(); }   // la cámara se abre sola
-    camOrient(v === "camara");
+    camOrient(false);   // la app queda siempre en vertical
   }
 
   // =================== CÁMARA VINTAGE ===================
@@ -593,11 +593,32 @@
     view.addEventListener("touchend", (e) => { if (e.touches.length < 2 && d0) { d0 = 0; setZoom(camZoom); } });
     $("camZoom").onclick = () => setZoom(camZoom === 1 ? 2 : 1);   // tocar el indicador: 1× ↔ 2×
   })();
+  // Vertical / Horizontal (botón). La app siempre está en vertical; en horizontal giramos cada cuadro para que
+  // la foto, los efectos y el video salgan horizontales y derechos con el celular de lado.
+  // 0 = vertical · -90 = celular girado a la izquierda · 90 = girado a la derecha
+  let camLand = 0;
+  function camRot(v) { return camLand && v.videoHeight > v.videoWidth ? camLand : 0; }
+  function drawFrame(g, v, W, H, rot) {
+    const z = zoomRect(v); g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+    if (camFacing === "user") { g.translate(W, 0); g.scale(-1, 1); }
+    if (rot) { g.translate(W / 2, H / 2); g.rotate(rot * Math.PI / 180 * (camFacing === "user" ? -1 : 1)); g.drawImage(v, z[0], z[1], z[2], z[3], -H / 2, -W / 2, H, W); }
+    else g.drawImage(v, z[0], z[1], z[2], z[3], 0, 0, W, H);
+    g.restore();
+  }
+  function setLand(a) {
+    if (rec) return; camLand = a; const b = $("camLandBtn"), out = $("camLive"), cv = out.parentElement;
+    b.textContent = a ? (a < 0 ? "▭ Horizontal ↺" : "▭ Horizontal ↻") : "▯ Vertical"; b.classList.toggle("on", !!a);
+    out.classList.toggle("land", !!a);
+    // la vista se gira en pantalla: con el celular de lado la ves derecha y grande
+    out.style.width = a ? cv.clientHeight + "px" : ""; out.style.height = a ? cv.clientWidth + "px" : "";
+    out.style.transform = a ? `translate(-50%,-50%) rotate(${a < 0 ? 90 : -90}deg)` : "";
+  }
   function liveLoop() {   // ~12 fps: cuadro pequeño revelado con la cámara elegida
     let last = 0; const v = $("camVideo"), out = $("camLive"), small = mkC(1, 1);
     const tick = (t) => { camRaf = requestAnimationFrame(tick); if (t - last < 1000 / camFps() - 5 || !v.videoWidth) return; last = t;
-      const W = 360, H = Math.round(W * v.videoHeight / v.videoWidth); if (small.width !== W) { small.width = W; small.height = H; }
-      const g = small.getContext("2d", { willReadFrequently: true }); g.save(); if (camFacing === "user") { g.translate(W, 0); g.scale(-1, 1); } { const z = zoomRect(v); g.drawImage(v, z[0], z[1], z[2], z[3], 0, 0, W, H); } g.restore();
+      const rot = camRot(v), vw = rot ? v.videoHeight : v.videoWidth, vh = rot ? v.videoWidth : v.videoHeight;
+      const W = 360, H = Math.round(W * vh / vw); if (small.width !== W || small.height !== H) { small.width = W; small.height = H; }
+      drawFrame(small.getContext("2d", { willReadFrequently: true }), v, W, H, rot);
       const dev = VintageCams.develop(small, camKey, { live: true, size: camKey === "nocturna" ? (camVideoMode() ? 640 : 480) : camVideoMode() ? 320 : 360, style: nvStyle });
       if (out.width !== dev.width || out.height !== dev.height) { out.width = dev.width; out.height = dev.height; }
       out.getContext("2d").drawImage(dev, 0, 0); };
@@ -691,6 +712,9 @@
   $("camOptBtn").onclick = () => { $("camOpts").hidden = !$("camOpts").hidden; camOptLabel(); };
   document.querySelectorAll("#camNvBox button").forEach((b) => b.addEventListener("click", () => setTimeout(() => { $("camOpts").hidden = true; camOptLabel(); }, 250)));
   $("camGalBtn").onclick = () => $("camInput").click();
+  // Vertical → Horizontal ↺ → Horizontal ↻ → Vertical
+  $("camLandBtn").onclick = () => setLand(camLand === 0 ? -90 : camLand === -90 ? 90 : 0);
+  addEventListener("resize", () => camLand && setLand(camLand));
   $("camFlip").onclick = () => { camFacing = camFacing === "environment" ? "user" : "environment"; camStart(); };
   // Polaroid: flash siempre activo (linterna del teléfono si se puede + destello en pantalla)
   async function torch(on) { try { const t = camStream && camStream.getVideoTracks()[0]; if (t && t.getCapabilities && t.getCapabilities().torch) await t.applyConstraints({ advanced: [{ torch: on }] }); } catch (e) {} }
@@ -740,8 +764,8 @@
   $("camShutter").onclick = async () => {
     if (camVideoMode()) { rec ? recStop() : await recStart().catch((e) => alert("No se pudo grabar: " + e.message)); return; }
     if (camKey === "polaroid") { await torch(true); await new Promise((r) => setTimeout(r, 220)); }
-    const v = $("camVideo"), c = mkC(v.videoWidth, v.videoHeight), g = c.getContext("2d");
-    if (camFacing === "user") { g.translate(c.width, 0); g.scale(-1, 1); } { const z = zoomRect(v); g.drawImage(v, z[0], z[1], z[2], z[3], 0, 0, c.width, c.height); }
+    const v = $("camVideo"), rot = camRot(v), c = rot ? mkC(v.videoHeight, v.videoWidth) : mkC(v.videoWidth, v.videoHeight), g = c.getContext("2d");
+    drawFrame(g, v, c.width, c.height, rot);
     document.body.classList.add("cam-flash"); setTimeout(() => document.body.classList.remove("cam-flash"), 180);
     if (camKey === "polaroid") torch(false);
     toResult(c);
