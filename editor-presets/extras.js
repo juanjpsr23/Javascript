@@ -572,7 +572,9 @@
 
   // =================== CÁMARA VINTAGE ===================
   // vista previa en vivo con el look real de la cámara elegida; al disparar: solo exposición y balance de blancos
-  let camStream = null, camFacing = "environment", camKey = "polaroid", camRaf = 0, camRaw = null, camMode = "foto", rec = null, nvStyle = localStorage.getItem("jayp-nv-style") || "limpia";
+  let camStream = null, camFacing = "environment", camKey = "polaroid", camRaf = 0, camRaw = null, camMode = "foto", rec = null, nvStyle = localStorage.getItem("jayp-nv-style") || "limpia",
+    instFilm = localStorage.getItem("jayp-inst-film") || "color", celModel = localStorage.getItem("jayp-cel-model") || "clasico", camEv = 0;
+  const camLook = () => ({ style: nvStyle, film: instFilm, model: celModel });
   const mkC = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
   // solo en Cámara se puede girar el teléfono a horizontal (la app nativa lo permite al recibir "orient")
   function camOrient(on) { try { window.webkit.messageHandlers.jayp.postMessage({ cmd: "orient", landscape: !!on }); } catch (e) {} }
@@ -604,6 +606,12 @@
     if (rot) { g.translate(W / 2, H / 2); g.rotate(rot * Math.PI / 180 * (camFacing === "user" ? -1 : 1)); g.drawImage(v, z[0], z[1], z[2], z[3], -H / 2, -W / 2, H, W); }
     else g.drawImage(v, z[0], z[1], z[2], z[3], 0, 0, W, H);
     g.restore();
+    if (camEv) {   // exposición elegida tocando la pantalla
+      g.save(); g.setTransform(1, 0, 0, 1, 0, 0);
+      if (camEv < 0) { g.fillStyle = `rgba(0,0,0,${1 - Math.pow(2, camEv)})`; g.fillRect(0, 0, W, H); }
+      else { g.globalCompositeOperation = "lighter"; g.globalAlpha = Math.min(1, Math.pow(2, camEv) - 1); g.drawImage(g.canvas, 0, 0); }
+      g.restore();
+    }
   }
   function setLand(a) {
     if (rec) return; camLand = a; const b = $("camLandBtn"), out = $("camLive"), cv = out.parentElement;
@@ -619,7 +627,7 @@
       const rot = camRot(v), vw = rot ? v.videoHeight : v.videoWidth, vh = rot ? v.videoWidth : v.videoHeight;
       const W = 360, H = Math.round(W * vh / vw); if (small.width !== W || small.height !== H) { small.width = W; small.height = H; }
       drawFrame(small.getContext("2d", { willReadFrequently: true }), v, W, H, rot);
-      const dev = VintageCams.develop(small, camKey, { live: true, size: camKey === "nocturna" ? (camVideoMode() ? 640 : 480) : camVideoMode() ? 320 : 360, style: nvStyle });
+      const dev = VintageCams.develop(small, camKey, { live: true, size: camKey === "nocturna" ? (camVideoMode() ? 640 : 480) : camVideoMode() ? 320 : 360, ...camLook() });
       if (out.width !== dev.width || out.height !== dev.height) { out.width = dev.width; out.height = dev.height; }
       out.getContext("2d").drawImage(dev, 0, 0); };
     camRaf = requestAnimationFrame(tick);
@@ -647,13 +655,14 @@
   }
   const camPick = (k) => { if (camStream && (k === "nocturna") !== (camKey === "nocturna")) torch(k === "nocturna"); camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name}`;
     $("camSigBox").hidden = k !== "polaroid"; $("camNvBox").hidden = k !== "nocturna";
-    $("camOptBtn").hidden = k === "cel2008"; if (k === "cel2008") $("camOpts").hidden = true; camOptLabel();
+    $("camFilmBox").hidden = k !== "polaroid"; $("camCelBox").hidden = k !== "cel2008";
+    $("camOptBtn").hidden = false; camOptLabel();
     $("camMode").hidden = !["cel2008", "nocturna"].includes(k); if ($("camMode").hidden) setCamMode("foto");
     document.querySelectorAll("#camList .chip").forEach((b) => b.classList.toggle("active", b.dataset.k === k)); if (!camStream) camSample(); };
   // sin cámara abierta: una Polaroid sin revelar (negra) o la pantalla apagada del celular, con el botón para abrir la cámara
   function camSample() {
     const W = 480, H = Math.round(W * 4 / 3), c = mkC(W, H); c.getContext("2d").fillStyle = "#000"; c.getContext("2d").fillRect(0, 0, W, H);
-    const dev = VintageCams.develop(c, camKey, { blank: true }), out = $("camLive"); out.width = dev.width; out.height = dev.height;
+    const dev = VintageCams.develop(c, camKey, { blank: true, ...camLook() }), out = $("camLive"); out.width = dev.width; out.height = dev.height;
     const o = out.getContext("2d"); o.drawImage(dev, 0, 0);
     if (camKey !== "polaroid") { o.fillStyle = "#050505"; o.fillRect(0, 0, dev.width, dev.height); }
     VintageCams.free(dev, c);
@@ -675,7 +684,7 @@
     if (t) { const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
       for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * kr); d[i + 1] = Math.min(255, d[i + 1] * kg); d[i + 2] = Math.min(255, d[i + 2] * kb); }
       g.putImageData(id, 0, 0); }
-    const out = VintageCams.develop(c, camKey, { amount: +$("camExp").value / 100, style: nvStyle }); if (out !== c) VintageCams.free(c); return out;
+    const out = VintageCams.develop(c, camKey, { amount: +$("camExp").value / 100, ...camLook() }); if (out !== c) VintageCams.free(c); return out;
   }
   let resT;
   function showResult() { const dev = adjusted(camRaw, 1200), out = $("camOut"); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); VintageCams.free(dev); }
@@ -707,11 +716,29 @@
   function camOptLabel() {
     const b = $("camOptBtn"); if (!b) return; const open = !$("camOpts").hidden;
     const NV = { limpia: "Limpia", ruido: "Ruido", vhs: "VHS" };
-    b.textContent = (camKey === "nocturna" ? `Estilo: ${NV[nvStyle] || "Limpia"}` : "✍︎ Firma") + (open ? " ▴" : " ▾"); b.classList.toggle("on", open);
+    const FI = { color: "Polaroid", bn: "B/N", instax: "Instax" }, CE = { clasico: "Clásico", suave: "Suave" };
+    b.textContent = (camKey === "nocturna" ? `Estilo: ${NV[nvStyle] || "Limpia"}` : camKey === "cel2008" ? `Modelo: ${CE[celModel]}` : `Película: ${FI[instFilm]}`) + (open ? " ▴" : " ▾"); b.classList.toggle("on", open);
+    $("camBadge").textContent = `${VintageCams.CAMS[camKey].icon} ${VintageCams.CAMS[camKey].name}` + (camKey === "polaroid" ? ` · ${FI[instFilm]}` : "");
   }
   $("camOptBtn").onclick = () => { $("camOpts").hidden = !$("camOpts").hidden; camOptLabel(); };
   document.querySelectorAll("#camNvBox button").forEach((b) => b.addEventListener("click", () => setTimeout(() => { $("camOpts").hidden = true; camOptLabel(); }, 250)));
   $("camGalBtn").onclick = () => $("camInput").click();
+  // película de la Instantánea y modelo del celular
+  const setFilm = (f) => { instFilm = f; localStorage.setItem("jayp-inst-film", f); document.querySelectorAll("#camFilmBox button").forEach((b) => b.classList.toggle("active", b.dataset.f === f)); camOptLabel(); if (!camStream && camKey === "polaroid") camSample(); if (camRaw && camKey === "polaroid") showResult(); };
+  const setCel = (c) => { celModel = c; localStorage.setItem("jayp-cel-model", c); document.querySelectorAll("#camCelBox button").forEach((b) => b.classList.toggle("active", b.dataset.c === c)); camOptLabel(); if (camRaw && camKey === "cel2008") showResult(); };
+  document.querySelectorAll("#camFilmBox button").forEach((b) => (b.onclick = () => setFilm(b.dataset.f)));
+  document.querySelectorAll("#camCelBox button").forEach((b) => (b.onclick = () => { setCel(b.dataset.c); setTimeout(() => { $("camOpts").hidden = true; camOptLabel(); }, 250); }));
+  setFilm(instFilm); setCel(celModel);
+  // exposición como en el iPhone: toca la vista y desliza arriba (más luz) o abajo (menos luz)
+  (() => {
+    const live = $("camLive"), box = $("camEv"); let y0 = null, e0 = 0, t = 0;
+    const show = () => { box.hidden = false; box.classList.add("on"); $("camEvOut").textContent = (camEv > 0 ? "+" : "") + camEv.toFixed(1); clearTimeout(t); t = setTimeout(() => { box.classList.remove("on"); box.hidden = camEv === 0; }, 1500); };
+    live.addEventListener("pointerdown", (e) => { if (!camStream) return; if (!e.isPrimary) { if (y0 != null) { camEv = e0; y0 = null; } return; } y0 = e.clientY; e0 = camEv; show(); });   // dos dedos = zoom, no exposición
+    live.addEventListener("pointermove", (e) => { if (y0 == null || !e.isPrimary) return; camEv = Math.max(-2, Math.min(1, Math.round((e0 - (e.clientY - y0) / 120) * 10) / 10)); show(); });
+    const end = () => { y0 = null; };
+    live.addEventListener("pointerup", end); live.addEventListener("pointercancel", end);
+    live.addEventListener("dblclick", () => { camEv = 0; show(); });
+  })();
   // Vertical → Horizontal ↺ → Horizontal ↻ → Vertical
   $("camLandBtn").onclick = () => setLand(camLand === 0 ? -90 : camLand === -90 ? 90 : 0);
   addEventListener("resize", () => camLand && setLand(camLand));

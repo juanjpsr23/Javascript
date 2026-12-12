@@ -27,7 +27,7 @@
   const SIG_FONT = '"Homemade Apple", "Bradley Hand", "Snell Roundhand", "Segoe Script", cursive';
 
   const CAMS = {
-    polaroid: { name: "Polaroid 600", icon: "⬜", note: "Flash siempre activo · firma abajo" },
+    polaroid: { name: "Instantánea", icon: "⬜", note: "Flash siempre activo · firma abajo" },
     cel2008: { name: "Celular 2008", icon: "📱", note: "2 MP · 4:3 · como un celular de 2008" },
     nocturna: { name: "Visión nocturna", icon: "🌙", note: "Luz infrarroja al centro · verde · HD" },
   };
@@ -36,71 +36,102 @@
   const PR = curve([[0, .13], [.18, .24], [.5, .55], [.82, .86], [1, .96]]);
   const PG = curve([[0, .14], [.18, .25], [.5, .53], [.82, .85], [1, .95]]);
   const PB = curve([[0, .2], [.18, .29], [.5, .5], [.82, .78], [1, .86]]);
+  // Instantánea con tres películas:
+  //  • color  = Polaroid 600: cuadrada, flash duro, negros levantados con sombras cian, luces cremosas.
+  //  • bn     = Polaroid 600 B/N: cuadrada, flash, blanco y negro de tono neutro‑cálido, piel clara, negros suaves.
+  //  • instax = Fujifilm Instax Mini: 46×62 mm en tarjeta 54×86 mm. Poco contraste, color equilibrado,
+  //             piel natural (sin quemar ni desaturar), sombras apenas frías, flash más suave.
+  const BN = curve([[0, .09], [.15, .17], [.5, .52], [.85, .88], [1, .97]]);
+  const IR = curve([[0, .08], [.2, .24], [.5, .52], [.8, .8], [1, .95]]);
+  const IG = curve([[0, .09], [.2, .25], [.5, .52], [.8, .81], [1, .96]]);
+  const IB = curve([[0, .11], [.2, .27], [.5, .51], [.8, .79], [1, .94]]);
   function polaroid(src, opts) {
-    const live = opts && opts.live;
-    // 1) recorte cuadrado centrado
-    const s = Math.min(src.width, src.height), S = live ? s : Math.min(s, 2400);
-    const img = live ? reuse("pimg", S, S) : mk(S, S), g = img.getContext("2d", { willReadFrequently: true });
-    g.filter = `blur(${(S / 1000) * 0.7}px)`;   // lente plástica de poca nitidez
-    g.drawImage(src, (src.width - s) / 2, (src.height - s) / 2, s, s, 0, 0, S, S); g.filter = "none";
-    if (opts && opts.blank) {   // Polaroid recién salida, sin revelar: casi negra, un poco verdosa, más clara al centro
-      g.filter = "none"; const gr = g.createRadialGradient(S / 2, S / 2, S * 0.05, S / 2, S / 2, S * 0.75);
-      gr.addColorStop(0, "#25292c"); gr.addColorStop(1, "#0b0c0e"); g.fillStyle = gr; g.fillRect(0, 0, S, S);
+    const live = opts && opts.live, film = (opts && opts.film) || "color", ix = film === "instax";
+    // 1) recorte: cuadrado (Polaroid) o vertical 46:62 (Instax Mini)
+    const ar = ix ? 46 / 62 : 1;
+    let cw, ch; if (src.width / src.height > ar) { ch = src.height; cw = ch * ar; } else { cw = src.width; ch = cw / ar; }
+    const IH = Math.round(live ? ch : Math.min(ch, 2400)), IW = Math.round(IH * ar), S = Math.max(IW, IH);
+    const img = live ? reuse("pimg", IW, IH) : mk(IW, IH), g = img.getContext("2d", { willReadFrequently: true });
+    g.filter = `blur(${(S / 1000) * (ix ? 0.45 : 0.7)}px)`;   // lente plástica de poca nitidez
+    g.drawImage(src, (src.width - cw) / 2, (src.height - ch) / 2, cw, ch, 0, 0, IW, IH); g.filter = "none";
+    if (opts && opts.blank) {   // recién salida, sin revelar: casi negra, más clara al centro
+      const gr = g.createRadialGradient(IW / 2, IH / 2, S * 0.05, IW / 2, IH / 2, S * 0.75);
+      gr.addColorStop(0, ix ? "#2a2d2f" : "#25292c"); gr.addColorStop(1, "#0b0c0e"); g.fillStyle = gr; g.fillRect(0, 0, IW, IH);
     } else {
-    const id = g.getImageData(0, 0, S, S), d = id.data, c = S / 2, md = Math.hypot(c, c);
-    seed = live ? 1 + ((Math.random() * 2147483645) | 0) : 7; const gs = 16 * (S / 1000), A = opts && opts.amount != null ? opts.amount : 1;
-    for (let y = 0, i = 0; y < S; y++) for (let x = 0; x < S; x++, i += 4) {
-      const dd = Math.hypot(x - c, y - c * 0.92) / md;
-      // 2) flash directo: el centro (el sujeto) se ilumina fuerte y el fondo cae a oscuro
-      const fl = 1.42 * Math.exp(-dd * dd * 2.4) + 0.36;
+    const id = g.getImageData(0, 0, IW, IH), d = id.data, cx = IW / 2, cy = IH / 2, md = Math.hypot(cx, cy);
+    seed = live ? 1 + ((Math.random() * 2147483645) | 0) : 7; const A = opts && opts.amount != null ? opts.amount : 1;
+    const gs = (film === "bn" ? 19 : ix ? 10 : 16) * (S / 1000);
+    for (let y = 0, i = 0; y < IH; y++) for (let x = 0; x < IW; x++, i += 4) {
+      const dd = Math.hypot(x - cx, y - cy * 0.92) / md;
       const or = d[i], og = d[i + 1], ob = d[i + 2];
-      // piel (tonos naranja‑rosados): se protege para que no se vuelva gris ni cian
       const sk = or > og && og > ob && or - ob > 14 ? Math.max(0, 1 - Math.abs((or - og) / (or - ob) - 0.42) / 0.33) * Math.min(1, (or - ob) / 40) : 0;
-      let r = or * fl, gg = og * fl, b = ob * fl;
-      r = PR[clamp(r) | 0]; gg = PG[clamp(gg) | 0]; b = PB[clamp(b) | 0];
-      // 3) color de película: menos saturación, verdes apagados, luces cálidas‑cremosas, sombras cian
-      const l = 0.3 * r + 0.59 * gg + 0.11 * b, sat = 0.78 + 0.16 * sk;
-      r = l + (r - l) * sat; gg = l + (gg - l) * (sat - 0.06); b = l + (b - l) * sat;
-      const hi = Math.max(0, (l - 150) / 105); r += 10 * hi; gg += 6 * hi; b -= 8 * hi;
-      const lo = Math.max(0, (110 - l) / 110) * (1 - 0.8 * sk); r -= 13 * lo; gg += 3 * lo; b += 10 * lo;
-      r += 6 * sk; gg += 2 * sk; b -= 4 * sk;   // piel cálida y viva, como la del flash sobre película
-      // 4) viñeta y bordes químicos (más oscuros e irregulares cerca del marco)
-      const edge = Math.min(x, y, S - 1 - x, S - 1 - y) / S;
-      const chem = edge < 0.035 ? 0.8 + 0.2 * (edge / 0.035) + (rnd() - 0.5) * 0.06 : 1;
-      const v = (1 - 0.32 * Math.pow(dd, 2.4)) * chem;
+      let r, gg, b, l;
+      if (film === "bn") {
+        // flash directo, un poco más suave que el color; mezcla con más rojo = piel clara y limpia
+        const fl = 1.3 * Math.exp(-dd * dd * 2.2) + 0.42;
+        l = BN[clamp((0.42 * or + 0.46 * og + 0.12 * ob) * fl) | 0];
+        r = l + 4; gg = l + 1; b = l - 4;   // tono neutro‑cálido de la película
+      } else if (ix) {
+        // flash suave de Instax: el sujeto se aclara sin quemarse y el fondo no cae a negro
+        const fl = 1.12 * Math.exp(-dd * dd * 1.8) + 0.6;
+        r = IR[clamp(or * fl) | 0]; gg = IG[clamp(og * fl) | 0]; b = IB[clamp(ob * fl) | 0];
+        l = 0.3 * r + 0.59 * gg + 0.11 * b; const sat = 0.9 + 0.08 * sk;
+        r = l + (r - l) * sat; gg = l + (gg - l) * sat; b = l + (b - l) * sat;
+        const lo = Math.max(0, (100 - l) / 100) * (1 - 0.85 * sk); r -= 5 * lo; gg += 3 * lo; b += 5 * lo;   // sombras apenas frías
+        const hi = Math.max(0, (l - 170) / 85); r += 2 * hi; gg += 2 * hi; b += 1 * hi;                     // luces limpias
+        r += 4 * sk; gg += 1 * sk; b -= 2 * sk;                                                              // piel natural, cálida
+      } else {
+        // 2) flash directo: el centro (el sujeto) se ilumina fuerte y el fondo cae a oscuro
+        const fl = 1.42 * Math.exp(-dd * dd * 2.4) + 0.36;
+        r = PR[clamp(or * fl) | 0]; gg = PG[clamp(og * fl) | 0]; b = PB[clamp(ob * fl) | 0];
+        // 3) color de película: menos saturación, verdes apagados, luces cálidas‑cremosas, sombras cian
+        l = 0.3 * r + 0.59 * gg + 0.11 * b; const sat = 0.78 + 0.16 * sk;
+        r = l + (r - l) * sat; gg = l + (gg - l) * (sat - 0.06); b = l + (b - l) * sat;
+        const hi = Math.max(0, (l - 150) / 105); r += 10 * hi; gg += 6 * hi; b -= 8 * hi;
+        const lo = Math.max(0, (110 - l) / 110) * (1 - 0.8 * sk); r -= 13 * lo; gg += 3 * lo; b += 10 * lo;
+        r += 6 * sk; gg += 2 * sk; b -= 4 * sk;
+      }
+      // 4) viñeta y bordes químicos (la Instax casi no tiene)
+      const edge = Math.min(x, y, IW - 1 - x, IH - 1 - y) / S;
+      const chem = !ix && edge < 0.035 ? 0.8 + 0.2 * (edge / 0.035) + (rnd() - 0.5) * 0.06 : 1;
+      const v = (1 - (ix ? 0.14 : 0.32) * Math.pow(dd, 2.4)) * chem;
       const n = (rnd() - 0.5) * gs * (1.3 - l / 255);
-      // intensidad del filtro: mezcla con la foto sin filtro
+      if (film === "bn") { const q = l * v + n; r = q + (r - l); gg = q + (gg - l); b = q + (b - l);
+        // intensidad: con 0 vuelve a la foto a color
+        d[i] = clamp(or + (r - or) * A); d[i + 1] = clamp(og + (gg - og) * A); d[i + 2] = clamp(ob + (b - ob) * A); continue; }
       d[i] = clamp(or + (r * v + n - or) * A); d[i + 1] = clamp(og + (gg * v + n - og) * A); d[i + 2] = clamp(ob + (b * v + n - ob) * A);
     }
     g.putImageData(id, 0, 0);
     }
-    // 5) marco 88×107 mm con imagen 79×79: lados 4.5 mm, arriba 6 mm, abajo 22 mm
-    const side = Math.round(S * 4.5 / 79), top = Math.round(S * 6 / 79), bot = Math.round(S * 22 / 79);
-    const out = live ? reuse("pout", S + 2 * side, S + top + bot) : mk(S + 2 * side, S + top + bot), o = out.getContext("2d");
-    const pg = o.createLinearGradient(0, 0, out.width, out.height); pg.addColorStop(0, "#f6f4ee"); pg.addColorStop(1, "#ecE8df");
+    // 5) marco: Polaroid 88×107 mm (imagen 79×79: lados 4.5, arriba 6, abajo 22) · Instax Mini 54×86 (imagen 46×62: lados 4, arriba 6.5, abajo 17.5)
+    const mm = IW / (ix ? 46 : 79);
+    const side = Math.round(mm * (ix ? 4 : 4.5)), top = Math.round(mm * (ix ? 6.5 : 6)), bot = Math.round(mm * (ix ? 17.5 : 22));
+    const out = live ? reuse("pout", IW + 2 * side, IH + top + bot) : mk(IW + 2 * side, IH + top + bot), o = out.getContext("2d");
+    const pg = o.createLinearGradient(0, 0, out.width, out.height);
+    if (ix) { pg.addColorStop(0, "#fafaf8"); pg.addColorStop(1, "#f1f1ee"); } else { pg.addColorStop(0, "#f6f4ee"); pg.addColorStop(1, "#ecE8df"); }
     o.fillStyle = pg; o.fillRect(0, 0, out.width, out.height);
     if (!live) {   // textura de papel
       const pid = o.getImageData(0, 0, out.width, out.height), p = pid.data; seed = 3;
-      for (let i = 0; i < p.length; i += 4) { const n = (rnd() - 0.5) * 7; p[i] += n; p[i + 1] += n; p[i + 2] += n; }
+      for (let i = 0; i < p.length; i += 4) { const n = (rnd() - 0.5) * (ix ? 4 : 7); p[i] += n; p[i + 1] += n; p[i + 2] += n; }
       o.putImageData(pid, 0, 0);
     }
-    o.fillStyle = "rgba(0,0,0,.18)"; o.fillRect(side - 1, top - 1, S + 2, S + 2);   // borde fino donde el químico toca el marco
+    o.fillStyle = ix ? "rgba(0,0,0,.08)" : "rgba(0,0,0,.18)"; o.fillRect(side - 1, top - 1, IW + 2, IH + 2);
     o.drawImage(img, side, top);
     // 6) firma a mano con marcador: en la parte blanca y cruzando un poco la foto
     const text = (opts && opts.signature != null ? opts.signature : getSig()).trim();
-    if (text) sign(o, text, side, top, S, bot, out.width, live);
+    if (text) sign(o, text, side, top, IW, IH, bot, out.width, live);
     if (!live) free(img);
     return out;
   }
 
-  function sign(o, text, side, top, S, bot, W, live) {
+  function sign(o, text, side, top, IW, IH, bot, W, live) {
     let px = Math.round(bot * 0.58 * getSigSize() / 100);
     o.save();
     o.font = `${px}px ${SIG_FONT}`;
-    const maxW = S * 0.9; let w = o.measureText(text).width;
+    const maxW = IW * 0.9; let w = o.measureText(text).width;
     if (w > maxW) { px = Math.round(px * maxW / w); o.font = `${px}px ${SIG_FONT}`; w = o.measureText(text).width; }
     // abajo a la derecha, ligeramente inclinada; la línea base queda en el blanco y las letras altas suben a la foto
-    const x = Math.max(side, W - side - w - S * 0.06), y = Math.min(top + S + bot * 0.26, top + S + bot - px * 0.42);   // las letras grandes suben más a la foto, sin salirse del marco
+    const x = Math.max(side, W - side - w - IW * 0.06), y = Math.min(top + IH + bot * 0.26, top + IH + bot - px * 0.42);   // las letras grandes suben más a la foto, sin salirse del marco
     o.translate(x + w / 2, y); o.rotate(-0.07); o.translate(-w / 2, 0);
     const ink = live ? reuse("ink", Math.ceil(w + px * 2), Math.ceil(px * 2.4)) : mk(Math.ceil(w + px * 2), Math.ceil(px * 2.4)), k = ink.getContext("2d");
     k.font = `${px}px ${SIG_FONT}`; k.textBaseline = "alphabetic"; const bx = px, by = px * 1.55;
@@ -144,12 +175,15 @@
     const noiseAt = (arr, x, y) => { const fx = x / GS, fy = y / GS, x0 = fx | 0, y0 = fy | 0, u = fx - x0, v = fy - y0;
       return (arr[y0 * gw + x0] * (1 - u) + arr[y0 * gw + x0 + 1] * u) * (1 - v) + (arr[(y0 + 1) * gw + x0] * (1 - u) + arr[(y0 + 1) * gw + x0 + 1] * u) * v; };
     const cx = W / 2, cy = H / 2, md = Math.hypot(cx, cy);
+    // modelo "suave" (un slider de 2006): menos saturado, casi neutro, negros lavados y menos enfoque
+    const suave = opts && opts.model === "suave", sh = suave ? 0.7 : 1.15;
     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
-      let r = base[i] + 1.15 * (base[i] - blur[i]), gg = base[i + 1] + 1.15 * (base[i + 1] - blur[i + 1]), b = base[i + 2] + 1.15 * (base[i + 2] - blur[i + 2]);
+      let r = base[i] + sh * (base[i] - blur[i]), gg = base[i + 1] + sh * (base[i + 1] - blur[i + 1]), b = base[i + 2] + sh * (base[i + 2] - blur[i + 2]);
       r = CR[clamp(r) | 0]; gg = CG[clamp(gg) | 0]; b = CB[clamp(b) | 0];
       const l = 0.3 * r + 0.59 * gg + 0.11 * b;
       // balance automático corrido: amarillo‑verdoso de luz interior, rojos que se saturan de más
-      r = l + (r - l) * 1.12 + 4; gg = l + (gg - l) * 0.95 + 5; b = l + (b - l) * 0.9 - 9;
+      if (suave) { r = 10 + 0.94 * (l + (r - l) * 0.72) + 1; gg = 10 + 0.94 * (l + (gg - l) * 0.74) + 2; b = 10 + 0.94 * (l + (b - l) * 0.8) - 1; }   // lavado, casi neutro
+      else { r = l + (r - l) * 1.12 + 4; gg = l + (gg - l) * 0.95 + 5; b = l + (b - l) * 0.9 - 9; }
       // ruido sucio en las sombras (luminancia + manchas de color)
       const dark = Math.pow(1 - l / 255, 1.6), nl = (rnd() - 0.5) * 26 * dark;
       const ncr = noiseAt(nr, x, y) * 34 * dark, ncb = noiseAt(nb, x, y) * 34 * dark;
