@@ -165,6 +165,20 @@
     tell();
   }
 
+  // ---- Monitor: la app nativa muestra la imagen en vivo de la cámara con LUTs ----
+  if (UI) {
+    const mon = document.createElement("button"); mon.type = "button"; mon.id = "liveMonitor"; mon.className = "live-monitor";
+    mon.innerHTML = "<span>🎥</span><b>Monitor</b><small>Ver la cámara en vivo con LUTs</small>";
+    $("livePull").before(mon);
+    const lutList = () => (window.PRESETS || []).filter((p) => p.lut);
+    mon.onclick = () => UI.postMessage({ cmd: "monitor", luts: lutList().map((p) => p.name) });
+    window.__jpLut = async (i) => {
+      const p = lutList()[i]; if (!p) return;
+      try { const t = await (await fetch(p.lut)).text(); UI.postMessage({ cmd: "monitorLut", i, text: t }); }
+      catch (e) { UI.postMessage({ cmd: "monitorLut", i: -1 }); }
+    };
+  }
+
   $("liveIn").onchange = (e) => { add(e.target.files); e.target.value = ""; };
   $("livePull").onclick = () => $("liveIn").click();
   document.querySelectorAll(".live-tabs button").forEach((b) => (b.onclick = () => setFilter(b.dataset.f)));

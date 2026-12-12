@@ -1,5 +1,7 @@
 import Foundation
 import ImageCaptureCore
+import CoreImage
+import UIKit
 import Photos
 import WebKit
 import UniformTypeIdentifiers
@@ -19,6 +21,17 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
     @Published var model = ""           // p. ej. "Sony α7 IV"
     @Published var live = false { didSet { syncWeb() } }   // conexión lista: las fotos van a En vivo
     @Published var pageInLive = false   // la página está en En vivo (fuera del editor): solo ahí se ve el aviso rojo
+    // ---- Monitor (imagen en vivo de la cámara) ----
+    @Published var monitorOn = false
+    @Published var frame: CGImage?
+    @Published var fps = 0
+    @Published var lutNames: [String] = []
+    @Published var lutIndex = -1        // -1 = sin LUT
+    var lutFilter: CIFilter?
+    private var lvBusy = false
+    private var lvFrames = 0, lvT0 = Date()
+    private let lvQueue = DispatchQueue(label: "jayp.liveview", qos: .userInteractive)
+    let ciContext = CIContext(options: [.cacheIntermediates: false])
     private var isSony = false
 
     private let browser = ICDeviceBrowser()
@@ -67,6 +80,7 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
     }
 
     private func disconnected() {
+        DispatchQueue.main.async { self.stopMonitor() }
         camera = nil; sonyReady = false
         DispatchQueue.main.async { self.live = false; self.model = "" }
         show("")
@@ -153,7 +167,7 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
                     let finish = {
                         self.ptp(0x9201, [3, 0, 0]) { ok3, _, rc in
                             self.sonyReady = ok3
-                            if ok3 { self.show("Dispara: las fotos llegan a En vivo"); self.live = true }
+                            if ok3 { self.show("Dispara: las fotos llegan a En vivo"); self.live = true; if self.monitorOn { self.nextFrame() } }
                             else { self.show(String(format: "La Sony no aceptó el modo remoto (%04X). Revisa Modo conexión USB.", rc)) }
                         }
                     }
@@ -175,7 +189,9 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
     }
 
     private func pullSony(attempt: Int = 0) {
-        guard !busy, pendingEvents > 0 else { return }
+        guard pendingEvents > 0 else { return }
+        if busy { return }
+        if lvBusy { DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { self.pullSony(attempt: attempt) }; return }
         busy = true
         ptp(0x1008, [SONY_HANDLE]) { ok, info, _ in
             guard ok, info.count > 53 else {
@@ -258,6 +274,78 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
     }
 
     // marca la página: con la cámara lista, el botón En vivo se pone en rojo
+    // ---- Monitor: la Sony entrega la vista en vivo como JPEG en el identificador 0xFFFFC002 ----
+    func startMonitor() {
+        guard !monitorOn else { return }
+        monitorOn = true; frame = nil; fps = 0; lvFrames = 0; lvT0 = Date()
+        UIApplication.shared.isIdleTimerDisabled = true
+        if sonyReady { nextFrame() }
+    }
+    func stopMonitor() {
+        monitorOn = false; frame = nil
+        UIApplication.shared.isIdleTimerDisabled = false
+    }
+    private func nextFrame(misses: Int = 0) {
+        guard monitorOn, sonyReady, camera != nil else { return }
+        if busy || pendingEvents > 0 {   // primero las fotos que llegan; luego sigue la imagen en vivo
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { self.nextFrame() }; return
+        }
+        lvBusy = true
+        ptp(0x1009, [0xFFFF_C002]) { ok, data, _ in
+            self.lvBusy = false
+            if self.pendingEvents > 0 { self.pullSony() }
+            guard ok, let jpg = TetherBridge.extractJPEG(data) else {
+                if misses == 0 { self.log("vista en vivo: sin imagen (\(data.count) bytes)") }
+                DispatchQueue.main.asyncAfter(deadline: .now() + (misses < 20 ? 0.1 : 0.5)) { self.nextFrame(misses: misses + 1) }
+                return
+            }
+            self.nextFrame()   // pedir la siguiente ya, mientras esta se decodifica
+            let lut = self.lutFilter
+            self.lvQueue.async {
+                guard var img = CIImage(data: jpg) else { return }
+                if let f = lut { f.setValue(img, forKey: kCIInputImageKey); if let o = f.outputImage { img = o } }
+                guard let cg = self.ciContext.createCGImage(img, from: img.extent) else { return }
+                DispatchQueue.main.async {
+                    guard self.monitorOn else { return }
+                    self.frame = cg; self.lvFrames += 1
+                    let dt = Date().timeIntervalSince(self.lvT0)
+                    if dt >= 1 { self.fps = Int((Double(self.lvFrames) / dt).rounded()); self.lvFrames = 0; self.lvT0 = Date() }
+                }
+            }
+        }
+    }
+    static func extractJPEG(_ d: Data) -> Data? {
+        let b = [UInt8](d); guard b.count > 4 else { return nil }
+        var s = -1; for i in 0..<(b.count - 1) where b[i] == 0xFF && b[i + 1] == 0xD8 { s = i; break }
+        guard s >= 0 else { return nil }
+        var e = b.count; var i = b.count - 2
+        while i > s { if b[i] == 0xFF && b[i + 1] == 0xD9 { e = i + 2; break }; i -= 1 }
+        return Data(b[s..<e])
+    }
+    // LUT .cube → filtro de Core Image (los valores van en sRGB, igual que en el editor)
+    func setLUT(index: Int, cubeText: String?) {
+        lutIndex = index
+        guard let t = cubeText, let f = TetherBridge.cubeFilter(t) else { lutFilter = nil; return }
+        lutFilter = f
+    }
+    static func cubeFilter(_ text: String) -> CIFilter? {
+        var size = 0; var vals: [Float] = []; vals.reserveCapacity(35 * 35 * 35 * 4)
+        for raw in text.split(whereSeparator: { $0 == "\n" || $0 == "\r" }) {
+            let line = raw.trimmingCharacters(in: .whitespaces)
+            if line.isEmpty || line.hasPrefix("#") { continue }
+            if line.hasPrefix("LUT_3D_SIZE") { size = Int(line.split(separator: " ").last ?? "") ?? 0; continue }
+            guard let c = line.first, c.isNumber || c == "-" || c == "." else { continue }
+            let p = line.split(separator: " ", omittingEmptySubsequences: true).compactMap { Float($0) }
+            if p.count == 3 { vals.append(p[0]); vals.append(p[1]); vals.append(p[2]); vals.append(1) }
+        }
+        guard size > 1, vals.count == size * size * size * 4 else { return nil }
+        let f = CIFilter(name: "CIColorCubeWithColorSpace")
+        f?.setValue(size, forKey: "inputCubeDimension")
+        f?.setValue(vals.withUnsafeBufferPointer { Data(buffer: $0) }, forKey: "inputCubeData")
+        f?.setValue(CGColorSpace(name: CGColorSpace.sRGB), forKey: "inputColorSpace")
+        return f
+    }
+
     func syncWeb() {
         let on = live ? "true" : "false"
         let js = """

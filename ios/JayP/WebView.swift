@@ -56,6 +56,12 @@ struct WebContainer: UIViewRepresentable {
             case "stop": photos.stop()
             case "pickGallery": pickGallery()
             case "ui": TetherBridge.shared.pageInLive = (body["live"] as? Bool) ?? false
+            case "monitor":
+                TetherBridge.shared.lutNames = (body["luts"] as? [String]) ?? []
+                TetherBridge.shared.startMonitor()
+            case "monitorLut":
+                let i = (body["i"] as? Int) ?? -1
+                TetherBridge.shared.setLUT(index: i, cubeText: body["text"] as? String)
             default: break
             }
         }

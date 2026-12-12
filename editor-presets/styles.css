@@ -670,3 +670,10 @@ body.adjusting .live-apply { opacity:0; pointer-events:none; }
 /* la Polaroid y el celular 2008 se ven completos (marco incluido), sin recortar */
 #camLive { object-fit:contain; background:#0b0b0c; }
 #camShoot .cam-badge { font-size:11px; max-width:calc(100% - 20px); }
+
+/* En vivo › Monitor (solo con la cámara conectada por cable) */
+.live-monitor { display:none; width:100%; margin:6px 0 10px; padding:12px 14px; border-radius:14px; border:1px solid rgba(255,69,58,.45);
+  background:rgba(255,69,58,.1); color:#fff; text-align:left; grid-template-columns:auto 1fr; column-gap:12px; align-items:center; }
+body.jayp-tether .live-monitor { display:grid; }
+.live-monitor span { grid-row:span 2; font-size:24px; }
+.live-monitor b { font-size:15px; } .live-monitor small { color:#bbb; font-size:12px; }
