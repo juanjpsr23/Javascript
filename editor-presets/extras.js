@@ -559,10 +559,10 @@
   })();
   function liveLoop() {   // ~12 fps: cuadro pequeño revelado con la cámara elegida
     let last = 0; const v = $("camVideo"), out = $("camLive"), small = mkC(1, 1);
-    const tick = (t) => { camRaf = requestAnimationFrame(tick); if (t - last < (camVideoMode() ? (camKey === "nocturna" ? 40 : 55) : 80) || !v.videoWidth) return; last = t;
+    const tick = (t) => { camRaf = requestAnimationFrame(tick); if (t - last < 1000 / camFps() - 5 || !v.videoWidth) return; last = t;
       const W = 360, H = Math.round(W * v.videoHeight / v.videoWidth); if (small.width !== W) { small.width = W; small.height = H; }
       const g = small.getContext("2d", { willReadFrequently: true }); g.save(); if (camFacing === "user") { g.translate(W, 0); g.scale(-1, 1); } { const z = zoomRect(v); g.drawImage(v, z[0], z[1], z[2], z[3], 0, 0, W, H); } g.restore();
-      const dev = VintageCams.develop(small, camKey, { live: true, size: camKey === "nocturna" ? (camVideoMode() ? 640 : 480) : camVideoMode() ? 320 : 360 });
+      const dev = VintageCams.develop(small, camKey, { live: true, size: camKey === "nocturna" ? (camVideoMode() ? 640 : 480) : camVideoMode() ? 320 : 360, style: nvStyle });
       if (out.width !== dev.width || out.height !== dev.height) { out.width = dev.width; out.height = dev.height; }
       out.getContext("2d").drawImage(dev, 0, 0); };
     camRaf = requestAnimationFrame(tick);
@@ -589,7 +589,7 @@
     } catch (e) { $("camMsg").textContent = "No se pudo abrir la cámara aquí. Puedes elegir una foto de tu galería."; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
   }
   const camPick = (k) => { if (camStream && (k === "nocturna") !== (camKey === "nocturna")) torch(k === "nocturna"); camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name} · ${C.note}`;
-    $("camSigBox").hidden = k !== "polaroid";
+    $("camSigBox").hidden = k !== "polaroid"; $("camNvBox").hidden = k !== "nocturna";
     $("camMode").hidden = !["cel2008", "nocturna"].includes(k); if ($("camMode").hidden) setCamMode("foto");
     document.querySelectorAll("#camList .chip").forEach((b) => b.classList.toggle("active", b.dataset.k === k)); if (!camStream) camSample(); };
   // sin cámara abierta: una Polaroid sin revelar (negra) o la pantalla apagada del celular, con el botón para abrir la cámara
@@ -617,7 +617,7 @@
     if (t) { const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
       for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * kr); d[i + 1] = Math.min(255, d[i + 1] * kg); d[i + 2] = Math.min(255, d[i + 2] * kb); }
       g.putImageData(id, 0, 0); }
-    const out = VintageCams.develop(c, camKey, { amount: +$("camExp").value / 100 }); if (out !== c) VintageCams.free(c); return out;
+    const out = VintageCams.develop(c, camKey, { amount: +$("camExp").value / 100, style: nvStyle }); if (out !== c) VintageCams.free(c); return out;
   }
   let resT;
   function showResult() { const dev = adjusted(camRaw, 1200), out = $("camOut"); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); VintageCams.free(dev); }
@@ -650,6 +650,14 @@
   async function torch(on) { try { const t = camStream && camStream.getVideoTracks()[0]; if (t && t.getCapabilities && t.getCapabilities().torch) await t.applyConstraints({ advanced: [{ torch: on }] }); } catch (e) {} }
   // ---- Video del Celular 2008: 320×240 a 15 fps, sonido de celular (banda telefónica, comprimido) ----
   const VIDEO_CAMS = ["cel2008", "nocturna"];
+  // Visión nocturna: Limpia (24 fps) · Ruido leve (14 fps) · VHS sutil (14 fps)
+  let nvStyle = localStorage.getItem("jayp-nv-style") || "limpia";
+  function camFps() { return !camVideoMode() ? 12 : camKey === "nocturna" ? (nvStyle === "limpia" ? 24 : 14) : 18; }
+  function setNv(st) { nvStyle = st; localStorage.setItem("jayp-nv-style", st);
+    document.querySelectorAll("#camNvBox button").forEach((b) => b.classList.toggle("active", b.dataset.s === st));
+    if (camRaw && camKey === "nocturna" && typeof showResult === "function") showResult(); }
+  document.querySelectorAll("#camNvBox button").forEach((b) => (b.onclick = () => { if (!rec) setNv(b.dataset.s); }));
+  setNv(nvStyle);
   function camVideoMode() { return VIDEO_CAMS.includes(camKey) && camMode === "video"; }
   function setCamMode(m) {
     if (rec) return; camMode = m;
@@ -658,7 +666,7 @@
   }
   document.querySelectorAll("#camMode button").forEach((b) => (b.onclick = () => setCamMode(b.dataset.m)));
   async function recStart() {
-    const canvasStream = $("camLive").captureStream(camKey === "nocturna" ? 24 : 18), tracks = [...canvasStream.getVideoTracks()];
+    const canvasStream = $("camLive").captureStream(camFps()), tracks = [...canvasStream.getVideoTracks()];
     let mic = null, actx = null;
     try {
       mic = await navigator.mediaDevices.getUserMedia({ audio: true });

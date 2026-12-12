@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=95" />
+  <link rel="stylesheet" href="styles.css?v=96" />
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -44,6 +44,7 @@
           <label class="cam-gal">o elegir una foto de tu galería<input type="file" id="camInput" accept="image/*" hidden></label></div></div>
         <div class="cam-row">
         <div class="cam-list" id="camList"></div>
+        <div class="cam-nv" id="camNvBox" hidden><span>Estilo</span><div class="cam-nv-opts"><button type="button" data-s="limpia">Limpia</button><button type="button" data-s="ruido">Ruido · 14 fps</button><button type="button" data-s="vhs">VHS · 14 fps</button></div></div>
         <div class="cam-sig" id="camSigBox"><label><span>✍︎ Firma</span><input type="text" id="camSig" maxlength="24" placeholder="Escribe tu firma (vacío = sin firma)" autocomplete="off"></label>
           <label class="cam-sig-size"><span>Tamaño</span><input type="range" id="camSigSize" min="50" max="180" value="100"></label></div>
         </div>
@@ -312,17 +313,17 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=95"></script>
-  <script src="presets.js?v=95"></script>
-  <script src="raw.js?v=95"></script>
-  <script src="lightroom.js?v=95"></script>
-  <script src="app.js?v=95"></script>
-  <script src="admin.js?v=95"></script>
-  <script src="cameras.js?v=95"></script>
-  <script src="extras.js?v=95"></script>
-  <script src="live.js?v=95"></script>
-  <script src="deliver.js?v=95"></script>
-  <script src="community.js?v=95"></script>
+  <script src="icons.js?v=96"></script>
+  <script src="presets.js?v=96"></script>
+  <script src="raw.js?v=96"></script>
+  <script src="lightroom.js?v=96"></script>
+  <script src="app.js?v=96"></script>
+  <script src="admin.js?v=96"></script>
+  <script src="cameras.js?v=96"></script>
+  <script src="extras.js?v=96"></script>
+  <script src="live.js?v=96"></script>
+  <script src="deliver.js?v=96"></script>
+  <script src="community.js?v=96"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>

@@ -190,18 +190,24 @@
     const c = live ? reuse("nv", W, H) : mk(W, H), g = c.getContext("2d", { willReadFrequently: true });
     g.filter = `blur(${W / 1920 * 0.9}px)`;
     g.drawImage(src, (W - src.width * k) / 2, (H - src.height * k) / 2, src.width * k, src.height * k); g.filter = "none";
-    const id = g.getImageData(0, 0, W, H), d = id.data;
+    const id = g.getImageData(0, 0, W, H), d = id.data, st = (opts && opts.style) || "limpia";
+    seed = live ? 1 + ((Math.random() * 2147483645) | 0) : 11;
     // luz infrarroja del visor (como un foco): ilumina el centro y el resto cae a negro
     const cx = W / 2, cy = H * 0.48, R = Math.min(W, H) * 0.5;
     for (let y = 0, i = 0; y < H; y++) for (let x = 0; x < W; x++, i += 4) {
       const or = d[i], og = d[i + 1], ob = d[i + 2];
       const l = (0.3 * or + 0.59 * og + 0.11 * ob) / 255;
-      const dr = Math.hypot(x - cx, y - cy) / R, spot = 1.55 * Math.exp(-dr * dr * 1.6);
+      // foco más abierto: menos viñeta, los bordes no caen a negro
+      const dr = Math.hypot(x - cx, y - cy) / R, spot = 0.62 + 0.9 * Math.exp(-dr * dr * 1.3);
       // ganancia del tubo sobre lo iluminado; lo que no recibe luz se queda oscuro
       let v = Math.pow(Math.min(1, l * spot * 1.3), 0.8);
       v = 0.55 * v + 0.45 * v * v * (3 - 2 * v);   // contraste suave: negros oscuros sin aplastar la cara
       // verde menta de videocámara con NightShot: sombras gris verdoso, medios salvia y luces casi blancas
-      const r = 255 * (0.46 * v + 0.48 * v * v), gg = 255 * Math.min(1, 1.06 * v - 0.08 * v * v), b = 255 * (0.4 * v + 0.48 * v * v);
+      let r = 255 * (0.46 * v + 0.48 * v * v), gg = 255 * Math.min(1, 1.06 * v - 0.08 * v * v), b = 255 * (0.4 * v + 0.48 * v * v);
+      // hacia los bordes el verde se apaga: casi blanco y negro con un toque verde muy claro
+      const tint = 0.18 + 0.82 * Math.exp(-dr * dr * 1.5), gray = 255 * v * 0.96;
+      r = gray + (r - gray) * tint; gg = gray + (gg - gray) * tint + 6 * v * (1 - tint); b = gray + (b - gray) * tint;
+      if (st === "ruido" || st === "vhs") { const n = (rnd() - 0.5) * (st === "ruido" ? 22 : 12) * (1.15 - v); r += n; gg += n; b += n; }
       d[i] = clamp(or + (r - or) * A); d[i + 1] = clamp(og + (gg - og) * A); d[i + 2] = clamp(ob + (b - ob) * A);
     }
     g.putImageData(id, 0, 0);
@@ -210,7 +216,29 @@
     bg.filter = `blur(${Math.max(1, W / 400)}px) brightness(1.2)`; bg.drawImage(c, 0, 0, bl.width, bl.height); bg.filter = "none";
     g.globalCompositeOperation = "screen"; g.globalAlpha = 0.22 * A; g.drawImage(bl, 0, 0, W, H); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
     if (!live) free(bl);
+    if (st === "vhs") vhs(c, g, W, H, live, A);
     return c;
+  }
+
+  // VHS sutil: color corrido a la derecha, líneas de barrido suaves, bordes blandos en horizontal
+  // y de vez en cuando una franja de tracking abajo
+  function vhs(c, g, W, H, live, A) {
+    const t = live ? reuse("vhs", W, H) : mk(W, H), tg = t.getContext("2d");
+    tg.clearRect(0, 0, W, H); tg.drawImage(c, 0, 0);
+    // suavizado horizontal (la cinta pierde detalle a lo ancho)
+    g.globalAlpha = 0.35 * A; g.drawImage(t, -W * 0.0025, 0); g.drawImage(t, W * 0.0025, 0); g.globalAlpha = 1;
+    // color corrido: un fantasma tenue desplazado
+    g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.07 * A; g.drawImage(t, W * 0.006, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
+    // líneas de barrido
+    g.fillStyle = `rgba(0,0,0,${0.09 * A})`; const step = Math.max(2, Math.round(H / 240));
+    for (let y = 0; y < H; y += step * 2) g.fillRect(0, y, W, step);
+    // franja de tracking (ocasional en el video, siempre leve en la foto)
+    if (!live || rnd() < 0.18) {
+      const y0 = H * (0.82 + rnd() * 0.12), hh = H * 0.012;
+      g.drawImage(t, 0, y0, W, hh, W * (0.01 + rnd() * 0.015), y0, W, hh);
+      g.fillStyle = `rgba(255,255,255,${0.08 * A})`; g.fillRect(0, y0, W, hh * 0.35);
+    }
+    if (!live) free(t);
   }
 
   function develop(canvas, key, opts) { return key === "cel2008" ? cel2008(canvas, opts) : key === "nocturna" ? nocturna(canvas, opts) : polaroid(canvas, opts); }

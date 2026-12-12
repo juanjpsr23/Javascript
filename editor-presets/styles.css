@@ -725,3 +725,10 @@ html:has(.home-view[data-view="camara"]:not([hidden])), body:has(.home-view[data
 .home-view[data-view="camara"] input, .home-view[data-view="camara"] button, .home-view[data-view="camara"] label { touch-action:manipulation; }
 .cam-zoom { position:absolute; bottom:12px; left:50%; transform:translateX(-50%); z-index:3; min-width:44px; padding:6px 10px; border:0; border-radius:16px; background:rgba(0,0,0,.6); color:#ffd60a; font-weight:800; font-size:13px; }
 .cam-zoom[hidden] { display:none; }
+/* Visión nocturna: estilo */
+.cam-nv { display:flex; flex-direction:column; gap:6px; min-width:0; flex:1; }
+.cam-nv[hidden] { display:none; }
+.cam-nv > span { font-size:11px; color:#999; font-weight:700; letter-spacing:.04em; }
+.cam-nv-opts { display:flex; flex-direction:column; gap:4px; }
+.cam-nv-opts button { border:1px solid #2a2a2a; background:#141414; color:#bbb; font-size:12px; font-weight:700; padding:6px 10px; border-radius:10px; text-align:left; }
+.cam-nv-opts button.active { background:#fff; color:#111; border-color:#fff; }
