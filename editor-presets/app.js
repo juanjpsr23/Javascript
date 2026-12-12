@@ -166,29 +166,51 @@
   };
   document.addEventListener("input", (e) => { if (e.target.type === "range") fill(e.target); });
   window.fillSlider = fill;
-  // Barras: solo se mueven si arrastras desde la bolita (tocar la barra o deslizar la página no cambia nada);
-  // doble toque = volver al valor inicial.
-  const thumbX = (r) => { const b = r.getBoundingClientRect(), min = +r.min || 0, max = r.max === "" ? 100 : +r.max, T = 20;
-    return b.left + T / 2 + ((+r.value - min) / (max - min)) * (b.width - T); };
-  let rTap = { r: null, t: 0 };
-  const guard = (e) => {
-    const r = e.target; if (!(r instanceof HTMLInputElement) || r.type !== "range") return;
-    const x = e.touches ? e.touches[0].clientX : e.clientX, now = Date.now();
-    if (rTap.r === r && now - rTap.t < 320) {   // doble toque
-      e.preventDefault(); rTap.r = null;
-      if (r._reset) r._reset(); else { r.value = r.defaultValue; r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); }
-      return;
-    }
-    rTap = { r, t: now };
-    if (Math.abs(x - thumbX(r)) > 26) { e.preventDefault(); r._lock = r.value; }   // fuera de la bolita: no salta
-    else r._lock = null;
-  };
-  document.addEventListener("input", (e) => { const r = e.target; if (r._lock != null && r.value !== r._lock) { r.value = r._lock; e.stopImmediatePropagation(); } }, true);
-  document.addEventListener("change", (e) => { if (e.target._lock != null) e.stopImmediatePropagation(); }, true);
-  const unlock = () => setTimeout(() => document.querySelectorAll("input[type=range]").forEach((r) => (r._lock = null)), 0);
-  ["pointerup", "pointercancel"].forEach((t) => document.addEventListener(t, unlock, true));
-  document.addEventListener("pointerdown", guard, true);
-  document.addEventListener("touchstart", (e) => { const r = e.target; if (r._lock != null) e.preventDefault(); }, { capture: true, passive: false });
+  // Barras del editor: SOLO se mueven arrastrando la perilla. Tocar o deslizar en cualquier otra parte
+  // (también encima de la barra) desplaza el panel hacia arriba/abajo. Doble toque = valor inicial.
+  // Las barras tienen pointer-events:none (CSS); este control decide qué hacer con cada toque.
+  (() => {
+    const THUMB = 22, GRAB = 30;               // tamaño de la perilla y zona para agarrarla (px)
+    const ranges = () => document.querySelectorAll("#editor input[type=range]");
+    const lim = (r) => [+r.min || 0, r.max === "" ? 100 : +r.max, +r.step || 1];
+    const thumbX = (r) => { const b = r.getBoundingClientRect(), [min, max] = lim(r);
+      return b.left + THUMB / 2 + ((+r.value - min) / (max - min)) * (b.width - THUMB); };
+    const rangeAt = (x, y) => [...ranges()].find((r) => { if (!r.offsetParent) return false;
+      const b = r.getBoundingClientRect(); return y >= b.top - 8 && y <= b.bottom + 8 && x >= b.left - 6 && x <= b.right + 6; });
+    let drag = null, lastTap = { r: null, t: 0 };
+    document.addEventListener("pointerdown", (e) => {
+      if (!e.target.closest || !e.target.closest("#editor")) return;
+      const r = rangeAt(e.clientX, e.clientY); if (!r) return;
+      const now = Date.now();
+      if (lastTap.r === r && now - lastTap.t < 320) {          // doble toque: volver al valor inicial
+        lastTap = { r: null, t: 0 }; e.preventDefault();
+        if (r._reset) r._reset(); else { r.value = r.defaultValue; r.dispatchEvent(new Event("input", { bubbles: true })); r.dispatchEvent(new Event("change", { bubbles: true })); }
+        return;
+      }
+      lastTap = { r, t: now };
+      const off = e.clientX - thumbX(r);
+      if (Math.abs(off) > GRAB) return;                         // no es la perilla: se deja deslizar el panel
+      drag = { r, off, id: e.pointerId, x0: e.clientX, moved: false };
+    }, true);
+    document.addEventListener("pointermove", (e) => {
+      if (!drag || e.pointerId !== drag.id) return;
+      if (!drag.moved && Math.abs(e.clientX - drag.x0) < 3) return;
+      drag.moved = true; document.body.classList.add("adjusting");
+      const r = drag.r, b = r.getBoundingClientRect(), [min, max, step] = lim(r);
+      const f = Math.max(0, Math.min(1, (e.clientX - drag.off - b.left - THUMB / 2) / (b.width - THUMB)));
+      const v = Math.round((min + f * (max - min)) / step) * step;
+      if (+r.value !== v) { r.value = v; r.dispatchEvent(new Event("input", { bubbles: true })); }
+    }, true);
+    // mientras se arrastra la perilla, el panel no se desplaza
+    document.addEventListener("touchmove", (e) => { if (drag) e.preventDefault(); }, { capture: true, passive: false });
+    const end = (e) => {
+      if (!drag || (e.pointerId !== undefined && e.pointerId !== drag.id)) return;
+      if (drag.moved) drag.r.dispatchEvent(new Event("change", { bubbles: true }));
+      drag = null; document.body.classList.remove("adjusting");
+    };
+    ["pointerup", "pointercancel"].forEach((t) => document.addEventListener(t, end, true));
+    window.addEventListener("blur", () => { drag = null; document.body.classList.remove("adjusting"); });
+  })();
 
   $("pickBtn").onclick = (e) => { e.stopPropagation(); fileInput.click(); };
 
@@ -488,24 +510,6 @@
   };
   ["pointerup", "pointercancel"].forEach((ev) => frame.addEventListener(ev, up));
   frame.addEventListener("wheel", (e) => { e.preventDefault(); zoom.s = Math.max(1, Math.min(6, zoom.s * (e.deltaY < 0 ? 1.15 : 1 / 1.15))); applyZoom(); }, { passive: false });
-
-  // ---- Todas las barras se arrastran con el dedo desde cualquier punto ----
-  document.addEventListener("pointerdown", (e) => {
-    const el = e.target;
-    if (!(el instanceof HTMLInputElement) || el.type !== "range" || e.pointerType === "mouse") return;
-    e.preventDefault();
-    const setFrom = (x) => {
-      const r = el.getBoundingClientRect(), min = +el.min || 0, max = el.max === "" ? 100 : +el.max, step = +el.step || 1;
-      const f = Math.max(0, Math.min(1, (x - r.left - 10) / (r.width - 20)));
-      const v = Math.round((min + f * (max - min)) / step) * step;
-      if (+el.value !== v) { el.value = v; el.dispatchEvent(new Event("input", { bubbles: true })); }
-    };
-    setFrom(e.clientX);
-    const mv = (ev) => { ev.preventDefault(); setFrom(ev.clientX); };
-    const end = () => { document.removeEventListener("pointermove", mv); document.removeEventListener("pointerup", end); document.removeEventListener("pointercancel", end); el.dispatchEvent(new Event("change", { bubbles: true })); };
-    document.addEventListener("pointermove", mv, { passive: false });
-    document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
-  }, { passive: false });
 
   // ---- Intensidad ----
   let intensityTimer;

@@ -693,7 +693,7 @@
 (function () {
   const sheet = document.querySelector(".sheet");
   sheet.addEventListener("pointerdown", (e) => {
-    if (!e.target.matches('input[type="range"], #curveCanvas')) return;
+    if (!e.target.matches("#curveCanvas")) return;   // las barras lo manejan solas (app.js), solo al arrastrar la perilla
     document.body.classList.add("adjusting");
     const off = () => { document.body.classList.remove("adjusting"); removeEventListener("pointerup", off); removeEventListener("pointercancel", off); };
     addEventListener("pointerup", off); addEventListener("pointercancel", off);
