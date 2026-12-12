@@ -230,8 +230,9 @@
     // color corrido: un fantasma tenue desplazado
     g.globalCompositeOperation = "lighter"; g.globalAlpha = 0.07 * A; g.drawImage(t, W * 0.006, 0); g.globalAlpha = 1; g.globalCompositeOperation = "source-over";
     // líneas de barrido
-    g.fillStyle = `rgba(0,0,0,${0.09 * A})`; const step = Math.max(2, Math.round(H / 240));
-    for (let y = 0; y < H; y += step * 2) g.fillRect(0, y, W, step);
+    // líneas finas, tenues y muchas (una cada 2 px de la imagen final)
+    g.fillStyle = `rgba(0,0,0,${0.055 * A})`; const lh = Math.max(1, Math.round(H / 720));
+    for (let y = 0; y < H; y += lh * 2) g.fillRect(0, y, W, lh);
     // franja de tracking (ocasional en el video, siempre leve en la foto)
     if (!live || rnd() < 0.18) {
       const y0 = H * (0.82 + rnd() * 0.12), hh = H * 0.012;

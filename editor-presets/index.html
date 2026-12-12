@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=96" />
+  <link rel="stylesheet" href="styles.css?v=98" />
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -40,18 +40,25 @@
     <div class="home-view" data-view="camara" hidden>
       <div class="cam" id="camShoot">
         <div class="cam-view"><video id="camVideo" playsinline muted autoplay></video><canvas id="camLive"></canvas>
-          <span class="cam-badge" id="camBadge">⬜ Polaroid 600</span><p class="cam-msg" id="camMsg"></p><button type="button" class="cam-zoom" id="camZoom" hidden>1×</button><span class="cam-rec" id="camRec" hidden>● REC <b id="camRecT">00:00</b></span><p class="cam-saved" id="camSavedV">✓ Video guardado en Fotos</p><div class="cam-open-box" id="camOpenBox"><button type="button" class="cam-open" id="camStart">Abrir cámara</button>
-          <label class="cam-gal">o elegir una foto de tu galería<input type="file" id="camInput" accept="image/*" hidden></label></div></div>
-        <div class="cam-row">
-        <div class="cam-list" id="camList"></div>
-        <div class="cam-nv" id="camNvBox" hidden><span>Estilo</span><div class="cam-nv-opts"><button type="button" data-s="limpia">Limpia</button><button type="button" data-s="ruido">Ruido · 14 fps</button><button type="button" data-s="vhs">VHS · 14 fps</button></div></div>
-        <div class="cam-sig" id="camSigBox"><label><span>✍︎ Firma</span><input type="text" id="camSig" maxlength="24" placeholder="Escribe tu firma (vacío = sin firma)" autocomplete="off"></label>
-          <label class="cam-sig-size"><span>Tamaño</span><input type="range" id="camSigSize" min="50" max="180" value="100"></label></div>
-        </div>
-        <div class="cam-ctrl">
-          <button type="button" class="cam-side cam-flip" id="camFlip" aria-label="Cambiar a la cámara frontal o trasera" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9.2 12.2a3 3 0 0 1 5.3-.9"/><path d="M14.8 9.8v1.6h-1.6"/><path d="M14.8 14.8a3 3 0 0 1-5.3.9"/><path d="M9.2 17.2v-1.6h1.6"/></svg></button>
-          <button type="button" class="cam-shutter" id="camShutter" aria-label="Tomar foto" hidden></button>
-          <div class="cam-mode" id="camMode" hidden><button type="button" class="active" data-m="foto">Foto</button><button type="button" data-m="video">Video</button></div>
+          <span class="cam-badge" id="camBadge">⬜ Polaroid 600</span>
+          <button type="button" class="cam-optbtn" id="camOptBtn" hidden>Opciones ▾</button>
+          <p class="cam-msg" id="camMsg"></p><button type="button" class="cam-zoom" id="camZoom" hidden>1×</button><span class="cam-rec" id="camRec" hidden>● REC <b id="camRecT">00:00</b></span><p class="cam-saved" id="camSavedV">✓ Video guardado en Fotos</p>
+          <div class="cam-open-box" id="camOpenBox" hidden><button type="button" class="cam-open" id="camStart">Abrir cámara</button>
+          <label class="cam-gal">o elegir una foto de tu galería<input type="file" id="camInput" accept="image/*" hidden></label></div>
+          <div class="cam-ui">
+            <div class="cam-opts" id="camOpts" hidden>
+              <div class="cam-nv" id="camNvBox" hidden><span>Estilo</span><div class="cam-nv-opts"><button type="button" data-s="limpia">Limpia</button><button type="button" data-s="ruido">Ruido · 14 fps</button><button type="button" data-s="vhs">VHS · 14 fps</button></div></div>
+              <div class="cam-sig" id="camSigBox"><label><span>✍︎ Firma</span><input type="text" id="camSig" maxlength="24" placeholder="Escribe tu firma (vacío = sin firma)" autocomplete="off"></label>
+                <label class="cam-sig-size"><span>Tamaño</span><input type="range" id="camSigSize" min="50" max="180" value="100"></label></div>
+            </div>
+            <div class="cam-mode" id="camMode" hidden><button type="button" class="active" data-m="foto">Foto</button><button type="button" data-m="video">Video</button></div>
+            <div class="cam-list" id="camList"></div>
+            <div class="cam-ctrl">
+              <button type="button" class="cam-side cam-galbtn" id="camGalBtn" aria-label="Elegir una foto de tu galería"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3.5" y="4.5" width="17" height="15" rx="2.5"/><circle cx="9" cy="10" r="1.6"/><path d="M20.5 16l-5-5-9 8.5"/></svg></button>
+              <button type="button" class="cam-shutter" id="camShutter" aria-label="Tomar foto" hidden></button>
+              <button type="button" class="cam-side cam-flip" id="camFlip" aria-label="Cambiar a la cámara frontal o trasera" hidden><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8h3l1.6-2.2h6.8L17 8h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><path d="M9.2 12.2a3 3 0 0 1 5.3-.9"/><path d="M14.8 9.8v1.6h-1.6"/><path d="M14.8 14.8a3 3 0 0 1-5.3.9"/><path d="M9.2 17.2v-1.6h1.6"/></svg></button>
+            </div>
+          </div>
         </div>
       </div>
       <div class="cam" id="camResult" hidden>
@@ -313,17 +320,17 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=96"></script>
-  <script src="presets.js?v=96"></script>
-  <script src="raw.js?v=96"></script>
-  <script src="lightroom.js?v=96"></script>
-  <script src="app.js?v=96"></script>
-  <script src="admin.js?v=96"></script>
-  <script src="cameras.js?v=96"></script>
-  <script src="extras.js?v=96"></script>
-  <script src="live.js?v=96"></script>
-  <script src="deliver.js?v=96"></script>
-  <script src="community.js?v=96"></script>
+  <script src="icons.js?v=98"></script>
+  <script src="presets.js?v=98"></script>
+  <script src="raw.js?v=98"></script>
+  <script src="lightroom.js?v=98"></script>
+  <script src="app.js?v=98"></script>
+  <script src="admin.js?v=98"></script>
+  <script src="cameras.js?v=98"></script>
+  <script src="extras.js?v=98"></script>
+  <script src="live.js?v=98"></script>
+  <script src="deliver.js?v=98"></script>
+  <script src="community.js?v=98"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>

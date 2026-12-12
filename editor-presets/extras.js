@@ -533,13 +533,16 @@
     document.querySelectorAll(".home-view").forEach((s) => (s.hidden = s.dataset.view !== view));
     $("creatorPage").hidden = true;
     $("dropzone").scrollTop = 0;
-    if (v !== "camara") camStop(); else if (!camStream && $("camResult").hidden) camSample();
+    if (v !== "camara") camStop(); else if (!camStream && $("camResult").hidden) { camSample(); camStart(); }   // la cámara se abre sola
+    camOrient(v === "camara");
   }
 
   // =================== CÁMARA VINTAGE ===================
   // vista previa en vivo con el look real de la cámara elegida; al disparar: solo exposición y balance de blancos
-  let camStream = null, camFacing = "environment", camKey = "polaroid", camRaf = 0, camRaw = null, camMode = "foto", rec = null;
+  let camStream = null, camFacing = "environment", camKey = "polaroid", camRaf = 0, camRaw = null, camMode = "foto", rec = null, nvStyle = localStorage.getItem("jayp-nv-style") || "limpia";
   const mkC = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
+  // solo en Cámara se puede girar el teléfono a horizontal (la app nativa lo permite al recibir "orient")
+  function camOrient(on) { try { window.webkit.messageHandlers.jayp.postMessage({ cmd: "orient", landscape: !!on }); } catch (e) {} }
   function camStop() { if (rec) recStop(); cancelAnimationFrame(camRaf); if (camStream) { camStream.getTracks().forEach((t) => t.stop()); camStream = null; } setZoom(1);
     $("camShutter").hidden = $("camFlip").hidden = true; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
   // ---- zoom digital: pellizca con dos dedos sobre la vista (1× a 5×); se graba tal cual en el video ----
@@ -568,7 +571,7 @@
     camRaf = requestAnimationFrame(tick);
   }
   async function camStart() {
-    camStop(); $("camMsg").textContent = "Abriendo cámara…";
+    camStop(); $("camOpenBox").hidden = true; $("camMsg").textContent = "Abriendo cámara…";
     try {
       // atrás: usar solo el lente principal (gran angular). Las cámaras "dual/triple" del iPhone saltan solas al
       // ultra gran angular en modo macro; el lente principal no.
@@ -588,8 +591,9 @@
       if (camKey === "nocturna") torch(true);   // visión nocturna: luz siempre prendida
     } catch (e) { $("camMsg").textContent = "No se pudo abrir la cámara aquí. Puedes elegir una foto de tu galería."; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
   }
-  const camPick = (k) => { if (camStream && (k === "nocturna") !== (camKey === "nocturna")) torch(k === "nocturna"); camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name} · ${C.note}`;
+  const camPick = (k) => { if (camStream && (k === "nocturna") !== (camKey === "nocturna")) torch(k === "nocturna"); camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name}`;
     $("camSigBox").hidden = k !== "polaroid"; $("camNvBox").hidden = k !== "nocturna";
+    $("camOptBtn").hidden = k === "cel2008"; if (k === "cel2008") $("camOpts").hidden = true; camOptLabel();
     $("camMode").hidden = !["cel2008", "nocturna"].includes(k); if ($("camMode").hidden) setCamMode("foto");
     document.querySelectorAll("#camList .chip").forEach((b) => b.classList.toggle("active", b.dataset.k === k)); if (!camStream) camSample(); };
   // sin cámara abierta: una Polaroid sin revelar (negra) o la pantalla apagada del celular, con el botón para abrir la cámara
@@ -645,16 +649,24 @@
     setTimeout(() => { btn.disabled = false; btn.textContent = "Descargar"; }, 1800);
   };
   $("camStart").onclick = camStart;
+  // opciones dentro de la cámara: se despliegan al tocar el botón de arriba a la derecha
+  function camOptLabel() {
+    const b = $("camOptBtn"); if (!b) return; const open = !$("camOpts").hidden;
+    const NV = { limpia: "Limpia", ruido: "Ruido", vhs: "VHS" };
+    b.textContent = (camKey === "nocturna" ? `Estilo: ${NV[nvStyle] || "Limpia"}` : "✍︎ Firma") + (open ? " ▴" : " ▾"); b.classList.toggle("on", open);
+  }
+  $("camOptBtn").onclick = () => { $("camOpts").hidden = !$("camOpts").hidden; camOptLabel(); };
+  document.querySelectorAll("#camNvBox button").forEach((b) => b.addEventListener("click", () => setTimeout(() => { $("camOpts").hidden = true; camOptLabel(); }, 250)));
+  $("camGalBtn").onclick = () => $("camInput").click();
   $("camFlip").onclick = () => { camFacing = camFacing === "environment" ? "user" : "environment"; camStart(); };
   // Polaroid: flash siempre activo (linterna del teléfono si se puede + destello en pantalla)
   async function torch(on) { try { const t = camStream && camStream.getVideoTracks()[0]; if (t && t.getCapabilities && t.getCapabilities().torch) await t.applyConstraints({ advanced: [{ torch: on }] }); } catch (e) {} }
   // ---- Video del Celular 2008: 320×240 a 15 fps, sonido de celular (banda telefónica, comprimido) ----
   const VIDEO_CAMS = ["cel2008", "nocturna"];
   // Visión nocturna: Limpia (24 fps) · Ruido leve (14 fps) · VHS sutil (14 fps)
-  let nvStyle = localStorage.getItem("jayp-nv-style") || "limpia";
   function camFps() { return !camVideoMode() ? 12 : camKey === "nocturna" ? (nvStyle === "limpia" ? 24 : 14) : 18; }
   function setNv(st) { nvStyle = st; localStorage.setItem("jayp-nv-style", st);
-    document.querySelectorAll("#camNvBox button").forEach((b) => b.classList.toggle("active", b.dataset.s === st));
+    document.querySelectorAll("#camNvBox button").forEach((b) => b.classList.toggle("active", b.dataset.s === st)); camOptLabel();
     if (camRaw && camKey === "nocturna" && typeof showResult === "function") showResult(); }
   document.querySelectorAll("#camNvBox button").forEach((b) => (b.onclick = () => { if (!rec) setNv(b.dataset.s); }));
   setNv(nvStyle);

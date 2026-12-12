@@ -1,7 +1,25 @@
 import SwiftUI
+import UIKit
+
+// La app va en vertical; solo la pantalla de Cámara deja girar a horizontal (la página lo pide con "orient")
+final class OrientationLock {
+    static var landscapeOK = false
+    static func set(_ ok: Bool) {
+        landscapeOK = ok
+        guard let scene = UIApplication.shared.connectedScenes.first as? UIWindowScene else { return }
+        scene.windows.first?.rootViewController?.setNeedsUpdateOfSupportedInterfaceOrientations()
+        if !ok { scene.requestGeometryUpdate(.iOS(interfaceOrientations: .portrait)) { _ in } }
+    }
+}
+final class AppDelegate: NSObject, UIApplicationDelegate {
+    func application(_ application: UIApplication, supportedInterfaceOrientationsFor window: UIWindow?) -> UIInterfaceOrientationMask {
+        OrientationLock.landscapeOK ? [.portrait, .landscapeLeft, .landscapeRight] : .portrait
+    }
+}
 
 @main
 struct JayPApp: App {
+    @UIApplicationDelegateAdaptor(AppDelegate.self) var appDelegate
     @ObservedObject private var tether = TetherBridge.shared
 
     init() { TetherBridge.shared.start() }
