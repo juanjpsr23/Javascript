@@ -31,13 +31,22 @@
   const svg = (k) => `<svg class="ic-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k]}</svg>`;
   window.iconSVG = (k) => (P[k] ? svg(k) : "");
   const labelOf = (b) => [...b.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join("").trim().replace(/\s*\(\d+\)$/, "");
-  function apply(root = document) {
-    root.querySelectorAll(".tool, .chip, .home-nav button").forEach((b) => {
-      const holder = b.querySelector(":scope > span, :scope > i"); if (!holder || holder.classList.contains("tex-thumb") || holder.dataset.ic) return;
-      const k = labelOf(b); if (!P[k]) return;
-      holder.innerHTML = svg(k); holder.dataset.ic = k; b.classList.add("has-ic");
-    });
+  const SEL = ".tool, .chip, .home-nav button";
+  function applyEl(b) {
+    if (!b) return;
+    const holder = b.querySelector(":scope > span, :scope > i"); if (!holder || holder.classList.contains("tex-thumb") || holder.dataset.ic) return;
+    const k = labelOf(b); if (!P[k]) return;
+    holder.innerHTML = svg(k); holder.dataset.ic = k; b.classList.add("has-ic");
   }
-  let t; new MutationObserver(() => { clearTimeout(t); t = setTimeout(apply, 30); }).observe(document.documentElement, { childList: true, subtree: true });
+  function apply(root = document) { root.querySelectorAll(SEL).forEach(applyEl); }
+  // Se aplica en el mismo instante en que aparece un botón nuevo (antes de pintar la pantalla):
+  // antes se esperaba 30 ms y por un momento se veían los íconos viejos.
+  new MutationObserver((ms) => {
+    for (const m of ms) for (const n of m.addedNodes) {
+      const el = n.nodeType === 1 ? n : n.parentElement; if (!el) continue;
+      applyEl(el.closest(SEL));
+      if (n.nodeType === 1) n.querySelectorAll(SEL).forEach(applyEl);
+    }
+  }).observe(document.documentElement, { childList: true, subtree: true });
   document.addEventListener("DOMContentLoaded", () => apply());
 })();
