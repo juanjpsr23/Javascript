@@ -572,6 +572,8 @@
   // firma de la Polaroid: se escribe una vez y sale en todas las fotos
   $("camSig").value = VintageCams.getSig();
   $("camSig").addEventListener("input", () => { VintageCams.setSig($("camSig").value); if (!$("camResult").hidden) { clearTimeout(resT); resT = setTimeout(showResult, 120); } else if (!camStream) camSample(); });
+  $("camSigSize").value = VintageCams.getSigSize(); window.fillSlider && window.fillSlider($("camSigSize"));
+  $("camSigSize").addEventListener("input", () => { VintageCams.setSigSize(+$("camSigSize").value); if (!$("camResult").hidden) { clearTimeout(resT); resT = setTimeout(showResult, 60); } else if (!camStream) camSample(); });
   VintageCams.fontReady.then(() => { if (!camStream && $("camResult").hidden) camSample(); else if (!$("camResult").hidden) showResult(); });
   camPick(camKey);
   // ---- resultado: solo exposición y balance de blancos ----
@@ -582,10 +584,10 @@
     if (e !== 1 || t) { const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
       for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * kr); d[i + 1] = Math.min(255, d[i + 1] * kg); d[i + 2] = Math.min(255, d[i + 2] * kb); }
       g.putImageData(id, 0, 0); }
-    return VintageCams.develop(c, camKey);
+    const out = VintageCams.develop(c, camKey); if (out !== c) VintageCams.free(c); return out;
   }
   let resT;
-  function showResult() { const dev = adjusted(camRaw, 1200), out = $("camOut"); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); }
+  function showResult() { const dev = adjusted(camRaw, 1200), out = $("camOut"); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); VintageCams.free(dev); }
   function toResult(raw) {
     camRaw = raw; camStop(); $("camExp").value = 0; $("camWb").value = 0; $("camExpOut").textContent = $("camWbOut").textContent = "0";
     window.fillSlider && (window.fillSlider($("camExp")), window.fillSlider($("camWb")));
@@ -595,8 +597,20 @@
   ["camExp", "camWb"].forEach((id) => $(id).addEventListener("input", (e) => { $(id + "Out").textContent = e.target.value; window.fillSlider && window.fillSlider(e.target);
     clearTimeout(resT); resT = setTimeout(showResult, 60); }));
   $("camAgain").onclick = () => { $("camResult").hidden = true; $("camShoot").hidden = false; camRaw = null; camStart(); };
-  $("camSave").onclick = async () => { const dev = await VintageCams.finalize(adjusted(camRaw, 4000), camKey);
-    dev.toBlob((b) => { const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${camKey}-${Date.now()}.jpg`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, "image/jpeg", 0.95); };
+  $("camSave").onclick = async () => {
+    const btn = $("camSave"); if (!camRaw) return; btn.disabled = true; btn.textContent = "Guardando…";
+    try {
+      const dev = await VintageCams.finalize(adjusted(camRaw, 3000), camKey);
+      const b = await new Promise((r) => dev.toBlob(r, "image/jpeg", 0.95));
+      if (!b) throw new Error("no se pudo crear la imagen");
+      VintageCams.free(dev);
+      const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${camKey}-${Date.now()}.jpg`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 8000);
+      btn.textContent = "✓ Guardada";
+      const t = $("camSaved"); t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2200);
+    } catch (e) { alert("No se pudo guardar la foto: " + e.message); btn.textContent = "Descargar"; }
+    setTimeout(() => { btn.disabled = false; btn.textContent = "Descargar"; }, 1800);
+  };
   $("camStart").onclick = camStart;
   $("camFlip").onclick = () => { camFacing = camFacing === "environment" ? "user" : "environment"; camStart(); };
   // Polaroid: flash siempre activo (linterna del teléfono si se puede + destello en pantalla)

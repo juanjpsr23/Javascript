@@ -677,3 +677,10 @@ body.adjusting .live-apply { opacity:0; pointer-events:none; }
 body.jayp-tether .live-monitor { display:grid; }
 .live-monitor span { grid-row:span 2; font-size:24px; }
 .live-monitor b { font-size:15px; } .live-monitor small { color:#bbb; font-size:12px; }
+.cam-sig { flex-direction:column; align-items:stretch; gap:6px; }
+.cam-sig label { display:flex; align-items:center; gap:10px; }
+.cam-sig-size input { flex:1; }
+/* aviso al guardar la foto de la cámara */
+.cam-saved { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%) scale(.9); margin:0; padding:12px 18px; border-radius:14px;
+  background:rgba(0,0,0,.78); color:#fff; font-weight:700; font-size:16px; opacity:0; pointer-events:none; transition:opacity .2s, transform .2s; }
+.cam-saved.on { opacity:1; transform:translate(-50%,-50%) scale(1); }

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=85" />
+  <link rel="stylesheet" href="styles.css?v=86" />
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -42,7 +42,8 @@
         <div class="cam-view"><video id="camVideo" playsinline muted autoplay></video><canvas id="camLive"></canvas>
           <span class="cam-badge" id="camBadge">⬜ Polaroid 600</span><p class="cam-msg" id="camMsg">Toca “Abrir cámara” para empezar</p></div>
         <div class="cam-list" id="camList"></div>
-        <label class="cam-sig" id="camSigBox"><span>✍︎ Firma</span><input type="text" id="camSig" maxlength="24" placeholder="Escribe tu firma (vacío = sin firma)" autocomplete="off"></label>
+        <div class="cam-sig" id="camSigBox"><label><span>✍︎ Firma</span><input type="text" id="camSig" maxlength="24" placeholder="Escribe tu firma (vacío = sin firma)" autocomplete="off"></label>
+          <label class="cam-sig-size"><span>Tamaño</span><input type="range" id="camSigSize" min="50" max="180" value="100"></label></div>
         <div class="cam-ctrl">
           <button type="button" class="cam-side" id="camFlip" aria-label="Cambiar cámara" hidden>⟲</button>
           <button type="button" class="cam-shutter" id="camShutter" aria-label="Tomar foto" hidden></button>
@@ -51,7 +52,7 @@
         </div>
       </div>
       <div class="cam" id="camResult" hidden>
-        <div class="cam-view cam-res"><canvas id="camOut"></canvas><span class="cam-badge" id="camBadge2"></span></div>
+        <div class="cam-view cam-res"><canvas id="camOut"></canvas><span class="cam-badge" id="camBadge2"></span><p class="cam-saved" id="camSaved">✓ Guardada en Fotos</p></div>
         <div class="val"><span>Exposición</span><b id="camExpOut">0</b></div>
         <input type="range" id="camExp" min="-100" max="100" value="0" />
         <div class="val"><span>Balance de blancos · frío ↔ cálido</span><b id="camWbOut">0</b></div>
@@ -309,17 +310,17 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=85"></script>
-  <script src="presets.js?v=85"></script>
-  <script src="raw.js?v=85"></script>
-  <script src="lightroom.js?v=85"></script>
-  <script src="app.js?v=85"></script>
-  <script src="admin.js?v=85"></script>
-  <script src="cameras.js?v=85"></script>
-  <script src="extras.js?v=85"></script>
-  <script src="live.js?v=85"></script>
-  <script src="deliver.js?v=85"></script>
-  <script src="community.js?v=85"></script>
+  <script src="icons.js?v=86"></script>
+  <script src="presets.js?v=86"></script>
+  <script src="raw.js?v=86"></script>
+  <script src="lightroom.js?v=86"></script>
+  <script src="app.js?v=86"></script>
+  <script src="admin.js?v=86"></script>
+  <script src="cameras.js?v=86"></script>
+  <script src="extras.js?v=86"></script>
+  <script src="live.js?v=86"></script>
+  <script src="deliver.js?v=86"></script>
+  <script src="community.js?v=86"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>
