@@ -574,7 +574,7 @@
   // vista previa en vivo con el look real de la cámara elegida; al disparar: solo exposición y balance de blancos
   let camStream = null, camFacing = "environment", camKey = "polaroid", camRaf = 0, camRaw = null, camMode = "foto", rec = null, nvStyle = localStorage.getItem("jayp-nv-style") || "limpia",
     instFilm = localStorage.getItem("jayp-inst-film") || "color", celModel = localStorage.getItem("jayp-cel-model") || "clasico", camEv = 0;
-  // la firma cambia un poco en cada foto (10 variantes que se turnan, con distintas letras a mano)
+  // la firma cambia un poco en cada foto (30 versiones que se turnan: 6 firmas base × 5)
   let sigVar = +localStorage.getItem("jayp-sig-var") || 0;
   const camLook = () => ({ style: nvStyle, film: instFilm, model: celModel, sigVar });
   const mkC = (w, h) => { const c = document.createElement("canvas"); c.width = w; c.height = h; return c; };
@@ -699,7 +699,7 @@
   $("camNoise").addEventListener("input", (e) => localStorage.setItem("jayp-cam-noise", e.target.value));   // se recuerda para la próxima foto
   ["camExp", "camWb", "camNoise"].forEach((id) => $(id).addEventListener("input", (e) => { $(id + "Out").textContent = e.target.value; window.fillSlider && window.fillSlider(e.target);
     clearTimeout(resT); resT = setTimeout(showResult, 60); }));
-  $("camAgain").onclick = () => { sigVar = (sigVar + 1) % 10; localStorage.setItem("jayp-sig-var", sigVar); $("camResult").hidden = true; $("camShoot").hidden = false; camRaw = null; camStart(); };
+  $("camAgain").onclick = () => { sigVar = (sigVar + 1) % VintageCams.SIG_COUNT; localStorage.setItem("jayp-sig-var", sigVar); $("camResult").hidden = true; $("camShoot").hidden = false; camRaw = null; camStart(); };
   $("camSave").onclick = async () => {
     const btn = $("camSave"); if (!camRaw) return; btn.disabled = true; btn.textContent = "Guardando…";
     try {
