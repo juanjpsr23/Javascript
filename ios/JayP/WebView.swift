@@ -33,7 +33,11 @@ struct WebContainer: UIViewRepresentable {
         // Automático: las fotos nuevas de la galería entran a En vivo (RAW revelado con el motor de Apple)
         c.photos.onNew = { list in PageFeeder.shared.send(assetIDs: list.compactMap { $0["id"] as? String }, to: .live) }
         c.photos.onDenied = { [weak c] in c?.send("denied", [] as [Any]) }
-        wv.load(URLRequest(url: APP_URL))
+        // borrar la copia guardada (no los datos ni los presets) para cargar siempre la última versión del editor
+        WKWebsiteDataStore.default().removeData(ofTypes: [WKWebsiteDataTypeDiskCache, WKWebsiteDataTypeMemoryCache],
+                                                modifiedSince: .distantPast) {
+            wv.load(URLRequest(url: APP_URL, cachePolicy: .reloadIgnoringLocalCacheData))
+        }
         return wv
     }
 
