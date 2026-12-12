@@ -633,3 +633,23 @@ input[type=range].trk-temp::-webkit-slider-thumb, input[type=range].trk-tint::-w
    En Recortar, Presets/LUTs y Efectos/Texturas se ajusta a su contenido y la foto queda más grande. */
 .sheet { min-height:0; }
 .sheet:has(.pane[data-pane="ajustes"]:not([hidden])) { min-height:252px; }
+
+/* ===== En vivo: miniaturas grandes (2 por fila, foto completa), edición automática ===== */
+.live-grid { grid-template-columns:repeat(2, 1fr) !important; gap:6px; border-radius:0; align-items:start; overflow:visible; }
+.live-cell { aspect-ratio:auto; border-radius:10px; }
+.live-cell img { height:auto; min-height:120px; object-fit:contain; }
+.live-cell .live-star { width:34px; height:34px; font-size:17px; }
+.live-new { font-size:11px; }
+.live-actions { display:flex; gap:8px; margin:-4px 0 12px; }
+.live-actions .live-dlv { flex:1; margin:0; }
+.live-autobar { display:flex; align-items:center; gap:10px; padding:10px 12px; margin:0 0 10px; border-radius:14px; background:rgba(200,245,66,.1); border:1px solid rgba(200,245,66,.35); }
+.live-autobar[hidden] { display:none; }
+.live-autobar span { flex:1; display:flex; flex-direction:column; font-size:14px; } .live-autobar small { color:#aaa; font-size:12px; }
+.live-autobar button { border:0; border-radius:10px; padding:7px 12px; background:#2a2a2a; color:#eee; font-size:13px; }
+/* botón grande en el editor (solo en fotos de la sesión En vivo) */
+.live-apply { display:none; position:fixed; left:50%; transform:translateX(-50%); bottom:calc(var(--dock) + 12px); z-index:30;
+  padding:12px 20px; border:0; border-radius:24px; background:var(--accent, #c8f542); color:#111; font-weight:700; font-size:15px; white-space:nowrap;
+  box-shadow:0 6px 20px rgba(0,0,0,.45); }
+body.live-session .live-apply { display:block; }
+body.adjusting .live-apply { opacity:0; pointer-events:none; }
+.live-apply.done { background:#fff; }

@@ -817,6 +817,7 @@
         const a = document.createElement("a");
         a.href = URL.createObjectURL(blob);
         a.download = `${state.fileName}-${state.preset ? state.preset.id : "editada"}.jpg`;
+        window.onDownloaded && window.onDownloaded(blob, a.download, state.fileName);
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 5000);
         done("¡Listo! Foto descargada.");
@@ -833,7 +834,7 @@
     const keep = snapshot(), kimg = state.img;
     try {
       state.img = img; applyLook(look || {});
-      const c = drawScaled(img, maxSide, undefined, null);
+      const c = drawScaled(img, maxSide, undefined, (look && look.c) || null);
       await renderInto(c, state.preset, state.intensity, true);
       return c;
     } finally { const o = JSON.parse(keep); applyLook(o); state.crop = o.c || null; state.img = kimg; }
@@ -846,6 +847,13 @@
   ];
 
   // Acceso para el panel de ajustes privado (admin.js)
-  window.EditorApp = { state, loadFile, openFromRoll, remember, renderAdj, renderFx: () => renderFx(), fxSelect: (n) => { fxSel = n; renderFx(); }, updatePreview, rebuildPresets: () => state.img && buildPresetList(), openTool, decodeAny, renderLook, allLooks };
+  window.EditorApp = { state, loadFile, openFromRoll, remember, renderAdj, renderFx: () => renderFx(), fxSelect: (n) => { fxSel = n; renderFx(); }, updatePreview, rebuildPresets: () => state.img && buildPresetList(), openTool, decodeAny, renderLook, allLooks,
+    // En vivo: la edición actual (con recorte), asignar una edición a una foto, guardar como preset propio
+    currentLook: () => JSON.parse(snapshot()),
+    editOf: (f) => (rollEdits.get(f) || {}).look || null,
+    setEdit: (f, look) => rollEdits.set(f, { look: JSON.parse(JSON.stringify(look)) }),
+    saveMyPreset: (name, look) => { const l = JSON.parse(JSON.stringify(look)); delete l.c; const list = myPresets(); list.unshift({ id: "my_" + Date.now(), name, look: l });
+      localStorage.setItem(MY_KEY, JSON.stringify(list)); buildPresetList(); },
+    EXPORT_MAX };
   window.dispatchEvent(new Event("editor-ready"));
 })();

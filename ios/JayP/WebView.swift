@@ -55,6 +55,7 @@ struct WebContainer: UIViewRepresentable {
             case "watch": photos.start()
             case "stop": photos.stop()
             case "pickGallery": pickGallery()
+            case "ui": TetherBridge.shared.pageInLive = (body["live"] as? Bool) ?? false
             default: break
             }
         }
@@ -137,7 +138,8 @@ struct WebContainer: UIViewRepresentable {
             PHPhotoLibrary.requestAuthorization(for: .addOnly) { status in
                 guard status == .authorized || status == .limited else { DispatchQueue.main.async { self.share(url) }; return }
                 PHPhotoLibrary.shared().performChanges({
-                    PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: url)
+                    let req = PHAssetCreationRequest.creationRequestForAssetFromImage(atFileURL: url)
+                    if let id = req?.placeholderForCreatedAsset?.localIdentifier { TetherBridge.shared.markOwn(id) }
                 }) { ok, _ in DispatchQueue.main.async { if !ok { self.share(url) } } }
             }
         }

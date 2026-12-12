@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=82" />
+  <link rel="stylesheet" href="styles.css?v=83" />
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -85,8 +85,9 @@
       <label class="live-auto" id="liveAuto" hidden><input type="checkbox" id="liveAutoOn"><span><b>Automático</b><small>Las fotos que lleguen a tu galería aparecen solas aquí</small></span></label>
       <button type="button" class="live-pull" id="livePull">＋ Traer nuevas</button>
       <input type="file" id="liveIn" accept="image/*,.arw,.dng,.cr2,.cr3,.nef,.raf,.orf,.rw2" multiple hidden>
-      <button type="button" class="live-dlv" id="liveDlv">⇪ Entregar marcadas a un cliente</button>
-      <div class="live-tabs gal-tabs"><button type="button" class="active" data-f="all">Sesión</button><button type="button" data-f="mark">★ Marcadas</button></div>
+      <div class="live-autobar" id="liveAutoBar" hidden><span><b>Edición automática activa</b><small>Se aplica a las marcadas y a las fotos que entren</small></span><button type="button" id="liveAutoOff">Quitar</button></div>
+      <div class="live-actions"><button type="button" class="live-dlv" id="liveDlAll">⇩ Descargar marcadas</button><button type="button" class="live-dlv" id="liveDlv">⇪ Entregar a cliente</button></div>
+      <div class="live-tabs gal-tabs"><button type="button" class="active" data-f="all">Sesión</button><button type="button" data-f="mark">★ Marcadas</button><button type="button" data-f="edit">Editadas</button></div>
       <p class="live-empty" id="liveEmpty">Aún no hay fotos en la sesión. Dispara, luego toca <b>Traer nuevas</b>: la más reciente queda primero y se abre directo en tus presets.</p>
       <div class="gal-grid live-grid" id="liveGrid"></div>
       <div class="live-status" id="liveStatus"></div>
@@ -307,17 +308,17 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=82"></script>
-  <script src="presets.js?v=82"></script>
-  <script src="raw.js?v=82"></script>
-  <script src="lightroom.js?v=82"></script>
-  <script src="app.js?v=82"></script>
-  <script src="admin.js?v=82"></script>
-  <script src="cameras.js?v=82"></script>
-  <script src="extras.js?v=82"></script>
-  <script src="live.js?v=82"></script>
-  <script src="deliver.js?v=82"></script>
-  <script src="community.js?v=82"></script>
+  <script src="icons.js?v=83"></script>
+  <script src="presets.js?v=83"></script>
+  <script src="raw.js?v=83"></script>
+  <script src="lightroom.js?v=83"></script>
+  <script src="app.js?v=83"></script>
+  <script src="admin.js?v=83"></script>
+  <script src="cameras.js?v=83"></script>
+  <script src="extras.js?v=83"></script>
+  <script src="live.js?v=83"></script>
+  <script src="deliver.js?v=83"></script>
+  <script src="community.js?v=83"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>

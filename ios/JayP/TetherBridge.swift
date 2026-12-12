@@ -18,6 +18,7 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
     @Published var count = 0            // fotos recibidas por cable en esta conexión
     @Published var model = ""           // p. ej. "Sony α7 IV"
     @Published var live = false { didSet { syncWeb() } }   // conexión lista: las fotos van a En vivo
+    @Published var pageInLive = false   // la página está en En vivo (fuera del editor): solo ahí se ve el aviso rojo
     private var isSony = false
 
     private let browser = ICDeviceBrowser()
@@ -241,6 +242,11 @@ final class TetherBridge: NSObject, ObservableObject, ICDeviceBrowserDelegate, I
     var ownAssets = Set<String>()
     private var ownAssetsSync = Set<String>()
     private let ownAssetsLock = NSLock()
+    /// Fotos que guarda la propia app (descargas del editor): no deben volver a entrar a En vivo.
+    func markOwn(_ id: String) {
+        ownAssetsLock.lock(); ownAssetsSync.insert(id); ownAssetsLock.unlock()
+        DispatchQueue.main.async { self.ownAssets.insert(id) }
+    }
     func isOwnAsset(_ id: String) -> Bool { ownAssetsLock.lock(); defer { ownAssetsLock.unlock() }; return ownAssetsSync.contains(id) }
 
     // archivo recibido por cable → jayp-photo://asset?id=tether:NOMBRE

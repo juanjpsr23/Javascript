@@ -14,7 +14,7 @@ struct JayPApp: App {
                 .preferredColorScheme(.dark)
                 .overlay(alignment: .top) {
                     // aviso de la cámara por cable (solo se ve con una cámara conectada)
-                    if !tether.status.isEmpty { TetherBanner(tether: tether) }
+                    if !tether.status.isEmpty && tether.pageInLive { TetherBanner(tether: tether) }
                 }
         }
     }
