@@ -186,7 +186,13 @@ struct WebContainer: UIViewRepresentable {
         }
 
         // al cargar (o recargar) la página, volver a marcar En vivo si la cámara sigue conectada
-        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) { TetherBridge.shared.syncWeb() }
+        func webView(_ webView: WKWebView, didFinish navigation: WKNavigation!) {
+            TetherBridge.shared.syncWeb()
+            // registro: qué versión del editor cargó (se ve con devicectl --console)
+            webView.evaluateJavaScript("[(document.querySelector('script[src*=\"app.js\"]')||{}).src, !!navigator.serviceWorker && !!navigator.serviceWorker.controller, 'apply=' + !!document.getElementById('liveApply'), 'tabs=' + document.querySelectorAll('.live-tabs button').length, 'sheetMin=' + getComputedStyle(document.querySelector('.sheet')).minHeight].join(' | ')") { r, _ in
+                print("[JayP] editor cargado: \(r ?? "?")")
+            }
+        }
 
         // si el sistema cierra el proceso web (poca memoria), recargar
         func webViewWebContentProcessDidTerminate(_ webView: WKWebView) { webView.reload() }
