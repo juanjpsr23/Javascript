@@ -814,3 +814,10 @@ body:has(.home-view[data-view="camara"]:not([hidden])) .home-top { display:none;
 .home-view[data-view="galeria"] { display:flex; flex-direction:column; min-height:calc(100dvh - 76px - env(safe-area-inset-bottom) - 70px); }
 .home-view[data-view="galeria"] .gal-tabs { padding-top:12px; }
 .home-view[data-view="galeria"] .gal-empty:not([hidden]) { flex:1; display:flex; flex-direction:column; justify-content:center; align-items:center; margin-bottom:14px; }
+/* cuadro de enfoque + barra de exposición (estilo de la app: líneas finas, perilla de aro) */
+.cam-focus { position:absolute; z-index:6; width:76px; height:76px; pointer-events:none; transition:opacity .4s; }
+.cam-focus[hidden] { display:none; }
+.cam-focus.dim { opacity:.35; }
+.cam-focus .cf-box { position:absolute; inset:0; border:1.5px solid rgba(255,255,255,.92); border-radius:6px; box-shadow:0 0 0 1px rgba(0,0,0,.15); }
+.cam-focus .cf-bar { position:absolute; left:calc(100% + 12px); top:-8px; bottom:-8px; width:2px; border-radius:2px; background:rgba(255,255,255,.55); }
+.cam-focus .cf-knob { position:absolute; left:50%; width:14px; height:14px; margin:-7px 0 0 -7px; border-radius:50%; border:2px solid #fff; background:rgba(0,0,0,.35); box-sizing:border-box; }

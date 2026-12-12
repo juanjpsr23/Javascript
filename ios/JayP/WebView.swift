@@ -29,7 +29,7 @@ struct WebContainer: UIViewRepresentable {
         if #available(iOS 16.4, *) { wv.isInspectable = true }   // depurar desde Safari del Mac
         c.web = wv
         TetherBridge.shared.web = wv
-        PageFeeder.shared.web = wv
+        PageFeeder.shared.web = wv; PageFeeder.shared.watchOrientation()
         // Automático: las fotos nuevas de la galería entran a En vivo (RAW revelado con el motor de Apple)
         c.photos.onNew = { list in PageFeeder.shared.send(assetIDs: list.compactMap { $0["id"] as? String }, to: .live) }
         c.photos.onDenied = { [weak c] in c?.send("denied", [] as [Any]) }

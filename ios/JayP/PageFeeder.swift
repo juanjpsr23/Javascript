@@ -1,3 +1,4 @@
+import UIKit
 import Foundation
 import WebKit
 import CoreImage
@@ -11,6 +12,22 @@ import UniformTypeIdentifiers
 @MainActor final class PageFeeder {
     static let shared = PageFeeder()
     weak var web: WKWebView?
+    // Posición física del celular para la cámara (la app sigue en vertical): 0 vertical, 90 girado a la izquierda, -90 a la derecha
+    private var orientObs: NSObjectProtocol?
+    func watchOrientation() {
+        guard orientObs == nil else { return }
+        UIDevice.current.beginGeneratingDeviceOrientationNotifications()
+        orientObs = NotificationCenter.default.addObserver(forName: UIDevice.orientationDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
+            let a: Int
+            switch UIDevice.current.orientation {
+            case .landscapeLeft: a = 90
+            case .landscapeRight: a = -90
+            case .portrait: a = 0
+            default: return   // boca arriba, boca abajo o de cabeza: se queda como estaba
+            }
+            self?.web?.evaluateJavaScript("window.__jpDevOrient && window.__jpDevOrient(\(a))", completionHandler: nil)
+        }
+    }
     enum Target: String { case live, gallery }
 
     private var last: Task<Void, Never>?   // una foto a la vez, en orden

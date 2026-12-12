@@ -614,8 +614,7 @@
     }
   }
   function setLand(a) {
-    if (rec) return; camLand = a; const b = $("camLandBtn"), out = $("camLive"), cv = out.parentElement;
-    b.textContent = a ? (a < 0 ? "▭ Horizontal ↺" : "▭ Horizontal ↻") : "▯ Vertical"; b.classList.toggle("on", !!a);
+    if (rec) return; camLand = a; const out = $("camLive"), cv = out.parentElement;
     out.classList.toggle("land", !!a);
     // la vista se gira en pantalla: con el celular de lado la ves derecha y grande
     out.style.width = a ? cv.clientHeight + "px" : ""; out.style.height = a ? cv.clientWidth + "px" : "";
@@ -729,18 +728,22 @@
   document.querySelectorAll("#camFilmBox button").forEach((b) => (b.onclick = () => setFilm(b.dataset.f)));
   document.querySelectorAll("#camCelBox button").forEach((b) => (b.onclick = () => { setCel(b.dataset.c); setTimeout(() => { $("camOpts").hidden = true; camOptLabel(); }, 250); }));
   setFilm(instFilm); setCel(celModel);
-  // exposición como en el iPhone: toca la vista y desliza arriba (más luz) o abajo (menos luz)
+  // exposición como en el iPhone: toca la vista → cuadro de enfoque con barra; desliza arriba (más luz) o abajo (menos)
   (() => {
-    const live = $("camLive"), box = $("camEv"); let y0 = null, e0 = 0, t = 0;
-    const show = () => { box.hidden = false; box.classList.add("on"); $("camEvOut").textContent = (camEv > 0 ? "+" : "") + camEv.toFixed(1); clearTimeout(t); t = setTimeout(() => { box.classList.remove("on"); box.hidden = camEv === 0; }, 1500); };
-    live.addEventListener("pointerdown", (e) => { if (!camStream) return; if (!e.isPrimary) { if (y0 != null) { camEv = e0; y0 = null; } return; } y0 = e.clientY; e0 = camEv; show(); });   // dos dedos = zoom, no exposición
+    const live = $("camLive"), cv = live.parentElement, f = $("camFocus"), knob = $("camEvKnob"); let y0 = null, e0 = 0, t = 0;
+    const paint = () => { knob.style.top = `${(1 - (camEv + 2) / 3) * 100}%`; };   // −2 abajo … +1 arriba
+    const show = (x, y) => {
+      if (x != null) { const r = cv.getBoundingClientRect(); f.style.left = `${Math.min(r.width - 70, Math.max(10, x - r.left - 38))}px`; f.style.top = `${Math.min(r.height - 90, Math.max(10, y - r.top - 38))}px`; }
+      f.hidden = false; f.classList.remove("dim"); paint(); clearTimeout(t); t = setTimeout(() => f.classList.add("dim"), 1600);
+    };
+    live.addEventListener("pointerdown", (e) => { if (!camStream) return; if (!e.isPrimary) { if (y0 != null) { camEv = e0; y0 = null; paint(); } return; } y0 = e.clientY; e0 = camEv; show(e.clientX, e.clientY); });   // dos dedos = zoom
     live.addEventListener("pointermove", (e) => { if (y0 == null || !e.isPrimary) return; camEv = Math.max(-2, Math.min(1, Math.round((e0 - (e.clientY - y0) / 120) * 10) / 10)); show(); });
     const end = () => { y0 = null; };
     live.addEventListener("pointerup", end); live.addEventListener("pointercancel", end);
     live.addEventListener("dblclick", () => { camEv = 0; show(); });
   })();
-  // Vertical → Horizontal ↺ → Horizontal ↻ → Vertical
-  $("camLandBtn").onclick = () => setLand(camLand === 0 ? -90 : camLand === -90 ? 90 : 0);
+  // gira solo: la app nativa avisa cómo está el celular (la interfaz sigue en vertical, como la cámara del iPhone)
+  window.__jpDevOrient = (a) => { const l = -a; if (l !== camLand) setLand(l); };
   addEventListener("resize", () => camLand && setLand(camLand));
   $("camFlip").onclick = () => { camFacing = camFacing === "environment" ? "user" : "environment"; camStart(); };
   // Polaroid: flash siempre activo (linterna del teléfono si se puede + destello en pantalla)
