@@ -198,10 +198,10 @@
       const l = (0.3 * or + 0.59 * og + 0.11 * ob) / 255;
       const dr = Math.hypot(x - cx, y - cy) / R, spot = 1.55 * Math.exp(-dr * dr * 1.6);
       // ganancia del tubo sobre lo iluminado; lo que no recibe luz se queda oscuro
-      let v = Math.pow(Math.min(1, l * spot * 1.25), 0.85);
-      v = v * v * (3 - 2 * v);   // contraste: negros más negros
-      // fósforo verde (P43): mucho verde, algo de rojo en las luces para que no sea un verde plano
-      const r = 255 * (0.12 * v + 0.38 * v * v), gg = 255 * v, b = 255 * (0.08 * v + 0.14 * v * v);
+      let v = Math.pow(Math.min(1, l * spot * 1.3), 0.8);
+      v = 0.55 * v + 0.45 * v * v * (3 - 2 * v);   // contraste suave: negros oscuros sin aplastar la cara
+      // verde menta de videocámara con NightShot: sombras gris verdoso, medios salvia y luces casi blancas
+      const r = 255 * (0.46 * v + 0.48 * v * v), gg = 255 * Math.min(1, 1.06 * v - 0.08 * v * v), b = 255 * (0.4 * v + 0.48 * v * v);
       d[i] = clamp(or + (r - or) * A); d[i + 1] = clamp(og + (gg - og) * A); d[i + 2] = clamp(ob + (b - ob) * A);
     }
     g.putImageData(id, 0, 0);
