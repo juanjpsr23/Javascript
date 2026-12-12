@@ -76,7 +76,7 @@
     } else {
     const id = g.getImageData(0, 0, IW, IH), d = id.data, cx = IW / 2, cy = IH / 2, md = Math.hypot(cx, cy);
     seed = live ? 1 + ((Math.random() * 2147483645) | 0) : 7; const A = opts && opts.amount != null ? opts.amount : 1;
-    const gs = (film === "bn" ? 24 : ix ? 10 : 16) * (S / 1000);   // B/N con un poco más de grano
+    const gs = ((film === "bn" ? 24 : ix ? 10 : 16) + 46 * ((opts && opts.noise) || 0)) * (S / 1000);   // B/N con un poco más de grano
     for (let y = 0, i = 0; y < IH; y++) for (let x = 0; x < IW; x++, i += 4) {
       const dd = Math.hypot(x - cx, y - cy * 0.92) / md;
       const or = d[i], og = d[i + 1], ob = d[i + 2];
@@ -310,7 +310,16 @@
     if (!live) free(t);
   }
 
-  function develop(canvas, key, opts) { return key === "cel2008" ? cel2008(canvas, opts) : key === "nocturna" ? nocturna(canvas, opts) : polaroid(canvas, opts); }
+  // ruido extra elegido por la persona (0–1): grano de luz, más visible en tonos medios y sombras
+  function grain(c, amt) {
+    const g = c.getContext("2d", { willReadFrequently: true }), id = g.getImageData(0, 0, c.width, c.height), d = id.data, a = 46 * amt; seed = 21;
+    for (let i = 0; i < d.length; i += 4) { const l = 0.3 * d[i] + 0.59 * d[i + 1] + 0.11 * d[i + 2], n = (rnd() - 0.5) * a * (1.3 - l / 255); d[i] = clamp(d[i] + n); d[i + 1] = clamp(d[i + 1] + n); d[i + 2] = clamp(d[i + 2] + n); }
+    g.putImageData(id, 0, 0);
+  }
+  function develop(canvas, key, opts) {
+    if (key === "cel2008" || key === "nocturna") { const out = key === "cel2008" ? cel2008(canvas, opts) : nocturna(canvas, opts); if (opts && opts.noise) grain(out, opts.noise); return out; }
+    return polaroid(canvas, opts);
+  }
   // compresión JPEG de verdad (bloques), solo al guardar: dos pasadas a calidad baja
   async function finalize(canvas, key) {
     if (key !== "cel2008") return canvas;

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=111" />
+  <link rel="stylesheet" href="styles.css?v=112" />
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -69,6 +69,8 @@
         <input type="range" id="camExp" min="0" max="100" value="100" />
         <div class="val"><span>Balance de blancos · frío ↔ cálido</span><b id="camWbOut">0</b></div>
         <input type="range" id="camWb" class="temp-bar" min="-100" max="100" value="0" />
+        <div class="val"><span>Ruido</span><b id="camNoiseOut">0</b></div>
+        <input type="range" id="camNoise" min="0" max="100" value="0" />
         <div class="cam-ctrl">
           <button type="button" class="btn ghost" id="camAgain">Otra foto</button>
           <button type="button" class="btn" id="camSave">Descargar</button>
@@ -327,17 +329,17 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=111"></script>
-  <script src="presets.js?v=111"></script>
-  <script src="raw.js?v=111"></script>
-  <script src="lightroom.js?v=111"></script>
-  <script src="app.js?v=111"></script>
-  <script src="admin.js?v=111"></script>
-  <script src="cameras.js?v=111"></script>
-  <script src="extras.js?v=111"></script>
-  <script src="live.js?v=111"></script>
-  <script src="deliver.js?v=111"></script>
-  <script src="community.js?v=111"></script>
+  <script src="icons.js?v=112"></script>
+  <script src="presets.js?v=112"></script>
+  <script src="raw.js?v=112"></script>
+  <script src="lightroom.js?v=112"></script>
+  <script src="app.js?v=112"></script>
+  <script src="admin.js?v=112"></script>
+  <script src="cameras.js?v=112"></script>
+  <script src="extras.js?v=112"></script>
+  <script src="live.js?v=112"></script>
+  <script src="deliver.js?v=112"></script>
+  <script src="community.js?v=112"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>

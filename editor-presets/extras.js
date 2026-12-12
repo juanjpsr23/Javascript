@@ -685,17 +685,19 @@
     if (t) { const id = g.getImageData(0, 0, c.width, c.height), d = id.data;
       for (let i = 0; i < d.length; i += 4) { d[i] = Math.min(255, d[i] * kr); d[i + 1] = Math.min(255, d[i + 1] * kg); d[i + 2] = Math.min(255, d[i + 2] * kb); }
       g.putImageData(id, 0, 0); }
-    const out = VintageCams.develop(c, camKey, { amount: +$("camExp").value / 100, ...camLook() }); if (out !== c) VintageCams.free(c); return out;
+    const out = VintageCams.develop(c, camKey, { amount: +$("camExp").value / 100, noise: +$("camNoise").value / 100, ...camLook() }); if (out !== c) VintageCams.free(c); return out;
   }
   let resT;
   function showResult() { const dev = adjusted(camRaw, 1200), out = $("camOut"); out.width = dev.width; out.height = dev.height; out.getContext("2d").drawImage(dev, 0, 0); VintageCams.free(dev); }
   function toResult(raw) {
     camRaw = raw; camStop(); $("camExp").value = 100; $("camWb").value = 0; $("camExpOut").textContent = "100"; $("camWbOut").textContent = "0";
-    window.fillSlider && (window.fillSlider($("camExp")), window.fillSlider($("camWb")));
+    $("camNoise").value = +localStorage.getItem("jayp-cam-noise") || 0; $("camNoiseOut").textContent = $("camNoise").value;
+    window.fillSlider && (window.fillSlider($("camExp")), window.fillSlider($("camWb")), window.fillSlider($("camNoise")));
     const C = VintageCams.CAMS[camKey]; $("camBadge2").textContent = `${C.icon} ${C.name}`;
     $("camShoot").hidden = true; $("camResult").hidden = false; showResult();
   }
-  ["camExp", "camWb"].forEach((id) => $(id).addEventListener("input", (e) => { $(id + "Out").textContent = e.target.value; window.fillSlider && window.fillSlider(e.target);
+  $("camNoise").addEventListener("input", (e) => localStorage.setItem("jayp-cam-noise", e.target.value));   // se recuerda para la próxima foto
+  ["camExp", "camWb", "camNoise"].forEach((id) => $(id).addEventListener("input", (e) => { $(id + "Out").textContent = e.target.value; window.fillSlider && window.fillSlider(e.target);
     clearTimeout(resT); resT = setTimeout(showResult, 60); }));
   $("camAgain").onclick = () => { sigVar = (sigVar + 1) % 10; localStorage.setItem("jayp-sig-var", sigVar); $("camResult").hidden = true; $("camShoot").hidden = false; camRaw = null; camStart(); };
   $("camSave").onclick = async () => {
