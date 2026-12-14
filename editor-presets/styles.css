@@ -835,3 +835,5 @@ body.cam-only #camResult:not([hidden]) { padding-bottom:calc(14px + env(safe-are
 .ws-card .btn { width:100%; }
 .ws-x { position:absolute; top:8px; right:10px; border:0; background:none; color:#9a9a9f; font-size:26px; line-height:1; }
 .ws-card .btn { background:var(--accent); color:var(--on-accent, #111); border:0; border-radius:14px; padding:14px; font-weight:700; font-size:16px; }
+.cam-stamp { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; font-size:13px; color:#cfcfd4; }
+.cam-stamp input { width:20px; height:20px; accent-color:var(--accent); }

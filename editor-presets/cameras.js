@@ -133,11 +133,49 @@
     o.drawImage(img, side, top);
     // 6) firma a mano con marcador: en la parte blanca y cruzando un poco la foto
     const text = (opts && opts.signature != null ? opts.signature : getSig()).trim();
+    // 6b) sello (logo) a la izquierda del blanco, como si lo hubieran dibujado con el mismo marcador
+    if (getStampOn() && STAMP.ink) stamp(o, side, top, IW, IH, bot);
     if (text) sign(o, text, side, top, IW, IH, bot, out.width, live, opts && opts.sigVar);
     if (!live) free(img);
     return out;
   }
 
+  // ---------- Sello: lo blanco del logo de Festival de Verano, pasado a tinta de marcador ----------
+  const STAMP_KEY = "jayp-cam-stamp", STAMP = { ink: null };
+  const getStampOn = () => localStorage.getItem(STAMP_KEY) !== "0";
+  const setStampOn = (on) => localStorage.setItem(STAMP_KEY, on ? "1" : "0");
+  (function loadStamp() {
+    const im = new Image(); im.crossOrigin = "anonymous";
+    im.onload = () => {
+      const c = mk(im.width, im.height), g = c.getContext("2d", { willReadFrequently: true }); g.drawImage(im, 0, 0);
+      const id = g.getImageData(0, 0, c.width, c.height), d = id.data; let x0 = c.width, y0 = c.height, x1 = 0, y1 = 0;
+      // solo lo blanco: el fondo morado tiene poco verde, el logo es casi blanco
+      for (let y = 0, i = 0; y < c.height; y++) for (let x = 0; x < c.width; x++, i += 4) {
+        const m = Math.min(d[i], d[i + 1], d[i + 2]), a = Math.max(0, Math.min(1, (m - 165) / 60));
+        d[i] = 20; d[i + 1] = 19; d[i + 2] = 24; d[i + 3] = a * 255;
+        if (a > 0.3) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      }
+      g.putImageData(id, 0, 0);
+      if (x1 <= x0) return;
+      // recorte al logo y a 640 px de alto, con trazo de Sharpie (bordes mordidos, vetas, huecos)
+      const bw = x1 - x0 + 1, bh = y1 - y0 + 1, H = 640, W = Math.round(bw * H / bh), pad = 24;
+      const ink = mk(W + pad * 2, H + pad * 2), k = ink.getContext("2d", { willReadFrequently: true });
+      k.imageSmoothingQuality = "high"; k.drawImage(c, x0, y0, bw, bh, pad, pad, W, H);
+      sharpie(k, ink.width, ink.height, 260, 4);
+      const iid = k.getImageData(0, 0, ink.width, ink.height), q = iid.data; seed = 29;
+      for (let i = 3; i < q.length; i += 4) if (q[i]) { const r = rnd(); q[i] = r < 0.05 ? q[i] * 0.35 : r < 0.25 ? q[i] * 0.82 : q[i]; }
+      k.putImageData(iid, 0, 0);
+      STAMP.ink = ink;
+    };
+    im.src = new URL("stamps/festival-verano.jpg", document.currentScript ? document.currentScript.src : location.href).href;
+  })();
+  function stamp(o, side, top, IW, IH, bot) {
+    const ink = STAMP.ink, h = bot * 0.78, w = h * ink.width / ink.height;
+    o.save();
+    o.translate(side + IW * 0.05 + w / 2, top + IH + bot * 0.52); o.rotate(0.06);   // un poco torcido, como hecho a mano
+    o.globalCompositeOperation = "multiply"; o.globalAlpha = 0.9; o.drawImage(ink, -w / 2, -h / 2, w, h);
+    o.restore();
+  }
   // Trazo de Sharpie real: bordes un poco irregulares (la punta de fieltro no deja un borde limpio),
   // vetas secas a lo largo del trazo y la tinta un poco más cargada donde el trazo es grueso.
   function sharpie(k, W, H, px, sv) {
@@ -368,5 +406,5 @@
       await Promise.all(Object.values(SIG_FONTS).map(([f]) => document.fonts.load(`60px ${f}`, "JayP")));
     } catch (e) {}
   })();
-  window.VintageCams = { SIG_COUNT, CAMS, develop, finalize, getSig, setSig, fontReady, free, getSigSize, setSigSize };
+  window.VintageCams = { getStampOn, setStampOn, SIG_COUNT, CAMS, develop, finalize, getSig, setSig, fontReady, free, getSigSize, setSigSize };
 })();

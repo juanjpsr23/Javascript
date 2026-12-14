@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <meta name="theme-color" content="#0b0b0c" />
   <title>Edita tus fotos como un pro</title>
-  <link rel="stylesheet" href="styles.css?v=115" />
+  <link rel="stylesheet" href="styles.css?v=116" />
   <link rel="manifest" href="manifest.json">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -55,7 +55,8 @@
               <div class="cam-nv" id="camFilmBox" hidden><span>Película</span><div class="cam-nv-opts"><button type="button" data-f="color">Polaroid</button><button type="button" data-f="bn">Blanco y negro</button><button type="button" data-f="instax">Fuji Instax</button></div></div>
               <div class="cam-nv" id="camCelBox" hidden><span>Modelo</span><div class="cam-nv-opts"><button type="button" data-c="clasico">Clásico 2008</button><button type="button" data-c="suave">Suave 2006</button></div></div>
               <div class="cam-sig" id="camSigBox"><label><span>✍︎ Firma</span><input type="text" id="camSig" maxlength="24" placeholder="Escribe tu firma (vacío = sin firma)" autocomplete="off"></label>
-                <label class="cam-sig-size"><span>Tamaño</span><input type="range" id="camSigSize" min="50" max="180" value="100"></label></div>
+                <label class="cam-sig-size"><span>Tamaño</span><input type="range" id="camSigSize" min="50" max="180" value="100"></label>
+                <label class="cam-stamp"><span>Sello Festival de Verano</span><input type="checkbox" id="camStamp" checked></label></div>
             </div>
             <div class="cam-mode" id="camMode" hidden><button type="button" class="active" data-m="foto">Foto</button><button type="button" data-m="video">Video</button></div>
             <div class="cam-list" id="camList"></div>
@@ -333,17 +334,17 @@
     <button type="button" class="curve-done" id="eraseUndo">Deshacer</button>
     <button type="button" class="erase-ok" id="eraseDone" aria-label="Listo">✓</button>
   </div>
-  <script src="icons.js?v=115"></script>
-  <script src="presets.js?v=115"></script>
-  <script src="raw.js?v=115"></script>
-  <script src="lightroom.js?v=115"></script>
-  <script src="app.js?v=115"></script>
-  <script src="admin.js?v=115"></script>
-  <script src="cameras.js?v=115"></script>
-  <script src="extras.js?v=115"></script>
-  <script src="live.js?v=115"></script>
-  <script src="deliver.js?v=115"></script>
-  <script src="community.js?v=115"></script>
+  <script src="icons.js?v=116"></script>
+  <script src="presets.js?v=116"></script>
+  <script src="raw.js?v=116"></script>
+  <script src="lightroom.js?v=116"></script>
+  <script src="app.js?v=116"></script>
+  <script src="admin.js?v=116"></script>
+  <script src="cameras.js?v=116"></script>
+  <script src="extras.js?v=116"></script>
+  <script src="live.js?v=116"></script>
+  <script src="deliver.js?v=116"></script>
+  <script src="community.js?v=116"></script>
   <script>if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});</script>
 </body>
 </html>

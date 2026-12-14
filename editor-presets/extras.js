@@ -696,6 +696,8 @@
   // firma de la Polaroid: se escribe una vez y sale en todas las fotos
   $("camSig").value = VintageCams.getSig();
   $("camSig").addEventListener("input", () => { VintageCams.setSig($("camSig").value); if (!$("camResult").hidden) { clearTimeout(resT); resT = setTimeout(showResult, 120); } else if (!camStream) camSample(); });
+  $("camStamp").checked = VintageCams.getStampOn();
+  $("camStamp").onchange = () => { VintageCams.setStampOn($("camStamp").checked); if (!$("camResult").hidden) showResult(); else if (!camStream) camSample(); };
   $("camSigSize").value = VintageCams.getSigSize(); window.fillSlider && window.fillSlider($("camSigSize"));
   $("camSigSize").addEventListener("input", () => { VintageCams.setSigSize(+$("camSigSize").value); if (!$("camResult").hidden) { clearTimeout(resT); resT = setTimeout(showResult, 60); } else if (!camStream) camSample(); });
   VintageCams.fontReady.then(() => { if (!camStream && $("camResult").hidden) camSample(); else if (!$("camResult").hidden) showResult(); });
