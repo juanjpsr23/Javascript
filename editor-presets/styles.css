@@ -837,3 +837,11 @@ body.cam-only #camResult:not([hidden]) { padding-bottom:calc(14px + env(safe-are
 .ws-card .btn { background:var(--accent); color:var(--on-accent, #111); border:0; border-radius:14px; padding:14px; font-weight:700; font-size:16px; }
 .cam-stamp { display:flex; align-items:center; justify-content:space-between; gap:10px; margin-top:10px; font-size:13px; color:#cfcfd4; }
 .cam-stamp input { width:20px; height:20px; accent-color:var(--accent); }
+/* cuadro de enfoque + barra de exposición (líneas finas, como la cámara del iPhone pero con el estilo de la app) */
+.cam-focus { position:absolute; z-index:6; width:76px; height:76px; pointer-events:none; transition:opacity .4s; }
+.cam-focus[hidden] { display:none; }
+.cam-focus.dim { opacity:.5; }
+.cam-focus .cf-box { position:absolute; inset:0; border:1.5px solid rgba(255,255,255,.95); border-radius:6px; box-shadow:0 0 0 1px rgba(0,0,0,.18), inset 0 0 0 1px rgba(0,0,0,.12); }
+.cam-focus .cf-bar { position:absolute; left:calc(100% + 14px); top:-10px; bottom:-10px; width:1.5px; border-radius:2px; background:rgba(255,255,255,.7); box-shadow:0 0 0 .5px rgba(0,0,0,.2); }
+.cam-focus .cf-knob { position:absolute; left:50%; width:22px; height:22px; margin:-11px 0 0 -11px; color:#fff; filter:drop-shadow(0 0 1.5px rgba(0,0,0,.6)); }
+.cam-focus .cf-knob svg { display:block; width:100%; height:100%; }
