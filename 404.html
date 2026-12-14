@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JayP</title>
+  <script>
+    // Links mal copiados (con ** al final, mayúsculas cambiadas, etc.) → a la página correcta
+    (function () {
+      var p = location.pathname.toLowerCase(), base = "/Javascript/";
+      if (p.indexOf("camara") !== -1 || p.indexOf("cámara") !== -1 || p.indexOf("c%c3%a1mara") !== -1) location.replace(base + "editor-presets/?cam=1");
+      else if (p.indexOf("editor") !== -1) location.replace(base + "editor-presets/");
+    })();
+  </script>
+</head>
+<body style="background:#0b0b0c;color:#fff;font-family:-apple-system,sans-serif;text-align:center;padding-top:40vh">
+  <p>Esta página no existe.</p>
+  <p><a href="/Javascript/camara/" style="color:#d4ff3a">Abrir la Cámara JayP</a></p>
+</body>
+</html>
