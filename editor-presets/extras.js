@@ -558,7 +558,11 @@
     $("galCount").textContent = gal.length ? `${gal.length} foto${gal.length > 1 ? "s" : ""}` : "";
   };
   document.querySelectorAll(".home-tabs button").forEach((t) => (t.onclick = () => showView(t.dataset.h)));
+  // link para compartir (…/editor-presets/camara/ → ?cam=1): solo la cámara, sin el resto de la app
+  const CAM_ONLY = new URLSearchParams(location.search).has("cam");
+  if (CAM_ONLY) { document.body.classList.add("cam-only"); document.title = "Cámara JayP"; setTimeout(() => showView("camara"), 0); }
   function showView(v) {
+    if (CAM_ONLY) v = "camara";
     document.querySelectorAll(".home-tabs button").forEach((t) => t.classList.toggle("active", t.dataset.h === v));
     // Inicio y Galería usan la misma vista; Galería muestra solo las fotos
     document.body.classList.toggle("gal-only", v === "galeria");
@@ -570,6 +574,25 @@
     camOrient(false);   // la app queda siempre en vertical
   }
 
+  // Guardar foto/video. En la app de iPhone la descarga va directo a Fotos. En el navegador (link compartido)
+  // se abre la hoja de compartir del teléfono, que tiene «Guardar imagen / Guardar video».
+  const IN_APP = !!(window.webkit && window.webkit.messageHandlers && window.webkit.messageHandlers.jayp);
+  function saveMedia(blob, name, isVideo) {
+    const dl = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 20000); };
+    if (IN_APP) { dl(); return true; }
+    const file = new File([blob], name, { type: blob.type }), box = $("webSave");
+    const canShare = navigator.canShare && navigator.canShare({ files: [file] });
+    $("webSaveTitle").textContent = isVideo ? "Tu video está listo" : "Tu foto está lista";
+    $("webSaveBtn").textContent = canShare ? (isVideo ? "Guardar video" : "Guardar en Fotos") : "Descargar";
+    $("webSaveBtn").onclick = async () => {
+      if (canShare) { try { await navigator.share({ files: [file] }); } catch (e) { if (e && e.name === "AbortError") return; dl(); } }
+      else dl();
+      box.hidden = true;
+    };
+    $("webSaveX").onclick = () => (box.hidden = true);
+    box.hidden = false;
+    return false;
+  }
   // =================== CÁMARA VINTAGE ===================
   // vista previa en vivo con el look real de la cámara elegida; al disparar: solo exposición y balance de blancos
   let camStream = null, camFacing = "environment", camKey = "polaroid", camRaf = 0, camRaw = null, camMode = "foto", rec = null, nvStyle = localStorage.getItem("jayp-nv-style") || "limpia",
@@ -707,10 +730,10 @@
       const b = await new Promise((r) => dev.toBlob(r, "image/jpeg", 0.95));
       if (!b) throw new Error("no se pudo crear la imagen");
       VintageCams.free(dev);
-      const a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${camKey}-${Date.now()}.jpg`; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 8000);
-      btn.textContent = "✓ Guardada";
-      const t = $("camSaved"); t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2200);
+      if (saveMedia(b, `jayp-${camKey}-${Date.now()}.jpg`, false)) {
+        btn.textContent = "✓ Guardada";
+        const t = $("camSaved"); t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2200);
+      }
     } catch (e) { alert("No se pudo guardar la foto: " + e.message); btn.textContent = "Descargar"; }
     setTimeout(() => { btn.disabled = false; btn.textContent = "Descargar"; }, 1800);
   };
@@ -783,9 +806,8 @@
     mr.ondataavailable = (e) => e.data.size && chunks.push(e.data);
     mr.onstop = () => {
       const type = mr.mimeType || mime || "video/mp4", ext = type.includes("webm") ? "webm" : "mp4";
-      const b = new Blob(chunks, { type }), a = document.createElement("a"); a.href = URL.createObjectURL(b); a.download = `${camKey}-video-${Date.now()}.${ext}`; a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 15000);
-      const t = $("camSavedV"); t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2400);
+      const b = new Blob(chunks, { type });
+      if (saveMedia(b, `jayp-${camKey}-video-${Date.now()}.${ext}`, true)) { const t = $("camSavedV"); t.classList.add("on"); clearTimeout(t._t); t._t = setTimeout(() => t.classList.remove("on"), 2400); }
       mic && mic.getTracks().forEach((x) => x.stop()); actx && actx.close();
     };
     mr.start(1000);

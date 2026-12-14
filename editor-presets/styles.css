@@ -823,3 +823,15 @@ body:has(.home-view[data-view="camara"]:not([hidden])) .home-top { display:none;
 .home-view[data-view="galeria"] .gal-more + * { margin-top:0; }
 /* Inicio sin fotos: todo cabe en pantalla, así que no se desplaza ni rebota */
 html:has(.home-view[data-view="galeria"]:not([hidden]) #galEmpty:not([hidden])), body:has(.home-view[data-view="galeria"]:not([hidden]) #galEmpty:not([hidden])) { overflow:hidden; overscroll-behavior:none; height:100%; }
+/* ===== Link «solo cámara» ===== */
+body.cam-only .home-nav, body.cam-only .home-top { display:none !important; }
+body.cam-only #camShoot, body.cam-only #camResult:not([hidden]) { bottom:0 !important; }
+body.cam-only #camShoot .cam-ui { padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
+body.cam-only #camResult:not([hidden]) { padding-bottom:calc(14px + env(safe-area-inset-bottom)); }
+.web-save { position:fixed; inset:0; z-index:200; display:flex; align-items:flex-end; justify-content:center; background:rgba(0,0,0,.55); padding:16px 16px calc(16px + env(safe-area-inset-bottom)); }
+.web-save[hidden] { display:none; }
+.ws-card { position:relative; width:100%; max-width:420px; background:#161618; border-radius:20px; padding:22px 20px 18px; text-align:center; color:#fff; }
+.ws-card b { font-size:18px; } .ws-card p { margin:8px 0 16px; color:#9a9a9f; font-size:14px; }
+.ws-card .btn { width:100%; }
+.ws-x { position:absolute; top:8px; right:10px; border:0; background:none; color:#9a9a9f; font-size:26px; line-height:1; }
+.ws-card .btn { background:var(--accent); color:var(--on-accent, #111); border:0; border-radius:14px; padding:14px; font-weight:700; font-size:16px; }
