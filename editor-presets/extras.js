@@ -677,8 +677,10 @@
       if (camKey === "nocturna") torch(true);   // visión nocturna: luz siempre prendida
     } catch (e) { $("camMsg").textContent = "No se pudo abrir la cámara aquí. Puedes elegir una foto de tu galería."; $("camStart").hidden = false; $("camOpenBox").hidden = false; }
   }
+  // aviso «Agrega tu firma» mientras la Instantánea no tenga firma; al tocarlo se abre el campo para escribirla
+  function sigHint() { const h = $("camSigHint"); if (h) h.hidden = camKey !== "polaroid" || !!VintageCams.getSig().trim(); }
   const camPick = (k) => { if (camStream && (k === "nocturna") !== (camKey === "nocturna")) torch(k === "nocturna"); camKey = k; const C = VintageCams.CAMS[k]; $("camBadge").textContent = `${C.icon} ${C.name}`;
-    $("camSigBox").hidden = k !== "polaroid"; $("camNvBox").hidden = k !== "nocturna";
+    $("camSigBox").hidden = k !== "polaroid"; $("camNvBox").hidden = k !== "nocturna"; sigHint();
     $("camFilmBox").hidden = k !== "polaroid"; $("camCelBox").hidden = k !== "cel2008";
     $("camOptBtn").hidden = false; camOptLabel();
     $("camMode").hidden = !["cel2008", "nocturna"].includes(k); if ($("camMode").hidden) setCamMode("foto");
@@ -695,7 +697,7 @@
     b.innerHTML = `<span>${C.icon}</span>${C.name}`; b.onclick = () => camPick(k); $("camList").appendChild(b); });
   // firma de la Polaroid: se escribe una vez y sale en todas las fotos
   $("camSig").value = VintageCams.getSig();
-  $("camSig").addEventListener("input", () => { VintageCams.setSig($("camSig").value); if (!$("camResult").hidden) { clearTimeout(resT); resT = setTimeout(showResult, 120); } else if (!camStream) camSample(); });
+  $("camSig").addEventListener("input", () => { VintageCams.setSig($("camSig").value); sigHint(); if (!$("camResult").hidden) { clearTimeout(resT); resT = setTimeout(showResult, 120); } else if (!camStream) camSample(); });
   $("camStamp").checked = VintageCams.getStampOn();
   $("camStamp").onchange = () => { VintageCams.setStampOn($("camStamp").checked); if (!$("camResult").hidden) showResult(); else if (!camStream) camSample(); };
   $("camSigSize").value = VintageCams.getSigSize(); window.fillSlider && window.fillSlider($("camSigSize"));
@@ -751,6 +753,7 @@
   $("camOptBtn").onclick = () => { $("camOpts").hidden = !$("camOpts").hidden; camOptLabel(); };
   document.querySelectorAll("#camNvBox button").forEach((b) => b.addEventListener("click", () => setTimeout(() => { $("camOpts").hidden = true; camOptLabel(); }, 250)));
   $("camGalBtn").onclick = () => $("camInput").click();
+  $("camSigHint").onclick = () => { $("camOpts").hidden = false; camOptLabel(); setTimeout(() => $("camSig").focus(), 50); };
   // película de la Instantánea y modelo del celular
   const setFilm = (f) => { instFilm = f; localStorage.setItem("jayp-inst-film", f); document.querySelectorAll("#camFilmBox button").forEach((b) => b.classList.toggle("active", b.dataset.f === f)); camOptLabel(); if (!camStream && camKey === "polaroid") camSample(); if (camRaw && camKey === "polaroid") showResult(); };
   const setCel = (c) => { celModel = c; localStorage.setItem("jayp-cel-model", c); document.querySelectorAll("#camCelBox button").forEach((b) => b.classList.toggle("active", b.dataset.c === c)); camOptLabel(); if (camRaw && camKey === "cel2008") showResult(); };

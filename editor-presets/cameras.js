@@ -19,7 +19,7 @@
   let seed = 1; const rnd = () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
   const SIG_KEY = "jayp-cam-signature";
-  const getSig = () => localStorage.getItem(SIG_KEY) ?? "JayP";
+  const getSig = () => localStorage.getItem(SIG_KEY) ?? "";   // sin firma hasta que la persona escriba la suya
   const setSig = (t) => localStorage.setItem(SIG_KEY, t);
   const getSigSize = () => +(localStorage.getItem(SIG_KEY + "-size") || 100);   // % del tamaño normal
   const setSigSize = (v) => localStorage.setItem(SIG_KEY + "-size", String(v));
@@ -136,6 +136,10 @@
     // 6b) sello (logo) a la izquierda del blanco, como si lo hubieran dibujado con el mismo marcador
     if (getStampOn() && STAMP.ink) stamp(o, side, top, IW, IH, bot);
     if (text) sign(o, text, side, top, IW, IH, bot, out.width, live, opts && opts.sigVar);
+    else if (live || (opts && opts.blank)) {   // solo en la vista previa: muestra dónde iría la firma (no sale en la foto)
+      o.save(); o.font = `${Math.round(bot * 0.2)}px ${fam("ha")}`; o.fillStyle = "rgba(20,19,24,.28)"; o.textAlign = "right";
+      o.translate(out.width - side - IW * 0.06, top + IH + bot * 0.5); o.rotate(-0.06); o.fillText("tu firma aquí", 0, 0); o.restore();
+    }
     if (!live) free(img);
     return out;
   }
